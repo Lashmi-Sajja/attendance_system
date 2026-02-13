@@ -62,6 +62,10 @@
                     document.getElementById('activeStartTime').textContent = new Date(session.started_at).toLocaleTimeString();
                     document.getElementById('activeSessionDisplay').style.display = 'block';
                     document.getElementById('startSessionForm').style.display = 'none';
+                } else {
+                    // This handles the case where the API returns a 404 Not Found
+                    document.getElementById('activeSessionDisplay').style.display = 'none';
+                    document.getElementById('startSessionForm').style.display = 'block';
                 }
             } catch (error) {
                 // No active session

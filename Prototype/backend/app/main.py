@@ -21,6 +21,12 @@ if FRONTEND_URL:
     origins.add(FRONTEND_URL)
     origins.add(FRONTEND_URL.rstrip('/'))
 
+# --- Debugging ---
+print("--- CORS DEBUGGING ---")
+print(f"FRONTEND_URL from env: {FRONTEND_URL}")
+print(f"Final allowed origins: {list(origins)}")
+print("----------------------")
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(origins), # Middleware expects a list

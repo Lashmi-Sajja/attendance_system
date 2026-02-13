@@ -23,7 +23,7 @@ if FRONTEND_URL:
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], # Temporarily allow all for debugging
+    allow_origins=list(origins), # Middleware expects a list
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

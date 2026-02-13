@@ -50,8 +50,8 @@
         
         async function checkActiveSession() {
             try {
-                const response = await fetch(`${getServerUrl()}/api/attendance/active-session`, {
-                    headers: { 'Authorization': `Bearer ${getToken()}` }
+                const response = await fetch(`${API_BASE_URL}/api/attendance/active-session`, {
+                    headers: { 'Authorization': `Bearer ${getAccessToken()}` }
                 });
                 
                 if (response.ok) {
@@ -80,11 +80,11 @@
             }
             
             try {
-                const response = await fetch(`${getServerUrl()}/api/attendance/start-session`, {
+                const response = await fetch(`${API_BASE_URL}/api/attendance/start-session`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${getToken()}`
+                        'Authorization': `Bearer ${getAccessToken()}`
                     },
                     body: JSON.stringify({ class_name: className, period_hour: periodHour })
                 });
@@ -107,9 +107,9 @@
             if (!confirm('Are you sure you want to end this session?')) return;
             
             try {
-                const response = await fetch(`${getServerUrl()}/api/attendance/end-session/${currentSessionId}`, {
+                const response = await fetch(`${API_BASE_URL}/api/attendance/end-session/${currentSessionId}`, {
                     method: 'POST',
-                    headers: { 'Authorization': `Bearer ${getToken()}` }
+                    headers: { 'Authorization': `Bearer ${getAccessToken()}` }
                 });
                 
                 if (response.ok) {

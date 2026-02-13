@@ -34,25 +34,20 @@
     </div>
     <script src="static/script.js"></script>
     <script>
-        function getServerIp() {
-            return localStorage.getItem('server_ip');
-        }
-
         function getAccessToken() {
             return localStorage.getItem('access_token');
         }
 
         async function loadStudents() {
-            const serverIp = getServerIp();
             const accessToken = getAccessToken();
 
-            if (!serverIp || !accessToken) {
+            if (!accessToken) {
                 document.getElementById('message').innerText = 'Please log in first.';
                 return;
             }
 
             try {
-                const response = await fetch(`${serverIp}/api/attendance/students`, {
+                const response = await fetch(`${API_BASE_URL}/api/attendance/students`, {
                     method: 'GET',
                     headers: {
                         'Authorization': `Bearer ${accessToken}`
@@ -84,7 +79,6 @@
             const studentId = document.getElementById('student').value;
             const date = document.getElementById('date').value;
             const period = document.getElementById('period').value;
-            const serverIp = getServerIp();
             const accessToken = getAccessToken();
 
             if (!studentId) {
@@ -93,7 +87,7 @@
             }
 
             try {
-                const response = await fetch(`${serverIp}/api/attendance/manual-mark?student_id=${studentId}&attendance_date=${date}&period_hour=${period}`, {
+                const response = await fetch(`${API_BASE_URL}/api/attendance/manual-mark?student_id=${studentId}&attendance_date=${date}&period_hour=${period}`, {
                     method: 'POST',
                     headers: {
                         'Authorization': `Bearer ${accessToken}`

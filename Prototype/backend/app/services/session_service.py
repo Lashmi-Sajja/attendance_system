@@ -21,12 +21,20 @@ def start_session(db: Session, faculty_id: UUID, class_name: str, period_hour: i
     if existing:
         raise HTTPException(status_code=400, detail="Session already exists for this period")
     
+    # Calculate expected end time (period_hour + 1)
+    # This creates a timezone-aware datetime object based on the server's local timezone
+    end_hour = period_hour + 1
+    naive_end_time = datetime.combine(session_date, datetime.min.time()).replace(hour=end_hour)
+    local_tz = datetime.now().astimezone().tzinfo
+    expected_end_time = naive_end_time.replace(tzinfo=local_tz)
+
     # Create new session
     new_session = AttendanceSession(
         faculty_id=faculty_id,
         class_name=class_name,
         period_hour=period_hour,
         session_date=session_date,
+        expected_end_time=expected_end_time,
         is_active=True
     )
     db.add(new_session)

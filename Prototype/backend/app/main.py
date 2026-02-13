@@ -1,33 +1,39 @@
 # app/main.py
 from fastapi import FastAPI, Depends
-from fastapi.middleware.cors import CORSMiddleware # Import CORSMiddleware
-from app.api.endpoints import auth, admin, attendance, session # Added session import
-from app.schemas.user import User as UserSchema # Import UserSchema for response model
-from app.core.security import get_current_user # You will create this
-from app.config import FRONTEND_URL # Import FRONTEND_URL
+from fastapi.middleware.cors import CORSMiddleware
+from app.api.endpoints import auth, admin, attendance, session
+from app.schemas.user import User as UserSchema
+from app.core.security import get_current_user
+from app.config import FRONTEND_URL
 
 app = FastAPI()
 
-# Add CORS middleware
-origins = [
+# --- CORS Configuration ---
+# Create a set for allowed origins to handle trailing slashes robustly.
+origins = {
     "http://localhost",
-    "http://localhost:8080", # Allow your frontend origin
-    "http://127.0.0.1:8080", # Allow your frontend origin
-    FRONTEND_URL # Dynamically add frontend URL
-]
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+}
+
+if FRONTEND_URL:
+    # Add the frontend URL from environment variables, both with and without a trailing slash
+    origins.add(FRONTEND_URL)
+    origins.add(FRONTEND_URL.rstrip('/'))
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,
+    allow_origins=list(origins), # Middleware expects a list
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# --- End of CORS Configuration ---
 
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
-app.include_router(admin.router, prefix="/api/admin", tags=["admin"]) # Added admin router
-app.include_router(attendance.router, prefix="/api/attendance", tags=["attendance"]) # Added attendance router
-app.include_router(session.router, prefix="/api/attendance", tags=["session"]) # Added session router
+app.include_router(admin.router, prefix="/api/admin", tags=["admin"])
+app.include_router(attendance.router, prefix="/api/attendance", tags=["attendance"])
+app.include_router(session.router, prefix="/api/attendance", tags=["session"])
 
 @app.get("/")
 def read_root():

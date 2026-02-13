@@ -3,27 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="refresh" content="3;url=login.html">
     <meta name="theme-color" content="#5cb85c">
-    <title>Attendance System - Server IP</title>
+    <title>Attendance System</title>
     <link rel="stylesheet" href="static/style.css">
     <link rel="manifest" href="/manifest.json">
 </head>
 <body>
     <div class="container">
         <h1>Welcome to the Attendance System</h1>
-        <p>Please enter the server IP address:</p>
-        <form id="ip-form">
-            <input type="text" id="server_ip" name="server_ip" placeholder="e.g., https://your-backend.loca.lt or http://localhost:8000" required>
-            <button type="submit">Set IP and Continue</button>
-        </form>
+        <p>Redirecting you to the login page...</p>
+        <p>If you are not redirected automatically, <a href="login.html">please click here to proceed</a>.</p>
     </div>
-    <script>
-        document.getElementById('ip-form').addEventListener('submit', function(event) {
-            event.preventDefault();
-            const serverIp = document.getElementById('server_ip').value;
-            localStorage.setItem('server_ip', serverIp);
-            window.location.href = 'login.html';
-        });
-    </script>
 </body>
 </html>

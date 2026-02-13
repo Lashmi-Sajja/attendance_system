@@ -5,7 +5,7 @@ console.log("script.js loaded.");
 // CONFIGURATION
 // ===================================================================================
 // Set the base URL for your deployed backend here.
-const API_BASE_URL = 'https://your-backend-url.onrender.com'; // <-- IMPORTANT: Replace with your actual Render backend URL later.
+const API_BASE_URL = 'https://attendance-system-rs9e.onrender.com/'; // <-- IMPORTANT: Replace with your actual Render backend URL later.
 const MODEL_URL = './static/models';
 
 // ===================================================================================

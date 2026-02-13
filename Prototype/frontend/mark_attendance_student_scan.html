@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#5cb85c">
+    <title>Mark Attendance - Scan Student</title>
+    <link rel="stylesheet" href="static/style.css">
+    <link rel="manifest" href="/manifest.json">
+    <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>Mark Attendance</h1>
+        <p>Faculty verified. Now, scan your own face to mark attendance.</p>
+        <div class="camera-container">
+            <video id="video" autoplay></video>
+            <canvas id="canvas" style="display: none;"></canvas>
+        </div>
+        <button id="scan-student-button">Mark My Attendance</button>
+        <button id="switch-camera-button">Switch Camera</button>
+        <p id="message"></p>
+        <a href="student_dashboard.html" class="back-button">Back to Dashboard</a>
+    </div>
+    <script src="static/script.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadFaceApiModels();
+            startCamera('user'); // Default to front camera for student scan
+        });
+
+        document.getElementById('switch-camera-button').addEventListener('click', switchCamera);
+
+        window.addEventListener('beforeunload', () => {
+            stopCamera();
+        });
+
+        document.getElementById('scan-student-button').addEventListener('click', () => {
+            verifyFace('/api/attendance/verify-student', 'student_dashboard.html', 'Student verification failed');
+        });
+    </script>
+</body>
+</html>

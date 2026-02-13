@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#5cb85c">
+    <title>Student Dashboard - Attendance System</title>
+    <link rel="stylesheet" href="static/style.css">
+    <link rel="manifest" href="/manifest.json">
+</head>
+<body>
+    <div class="container">
+        <h1>Student Dashboard</h1>
+        
+        <!-- Active Session Display -->
+        <div id="activeSessionInfo" style="background: #d4edda; padding: 15px; border-radius: 5px; margin-bottom: 20px; display: none;">
+            <h3>Active Session</h3>
+            <p><strong>Faculty:</strong> <span id="sessionFaculty"></span></p>
+            <p><strong>Class:</strong> <span id="sessionClass"></span></p>
+            <p><strong>Period:</strong> <span id="sessionPeriod"></span></p>
+        </div>
+        
+        <div id="noSessionInfo" style="background: #fff3cd; padding: 15px; border-radius: 5px; margin-bottom: 20px; display: none;">
+            <p>⚠️ No active session. Please wait for faculty to start a session.</p>
+        </div>
+        
+        <div class="options">
+            <a href="mark_attendance_faculty_scan.html" id="markAttendanceBtn" class="button">Mark Attendance</a>
+            <a href="view_attendance_student.html" class="button">View Attendance</a>
+        </div>
+        <a href="login.html" class="logout-button">Logout</a>
+    </div>
+    
+    <script src="static/script.js"></script>
+    <script>
+        async function checkActiveSession() {
+            try {
+                const response = await fetch(`${getServerUrl()}/api/attendance/active-session`, {
+                    headers: { 'Authorization': `Bearer ${getToken()}` }
+                });
+                
+                if (response.ok) {
+                    const session = await response.json();
+                    sessionStorage.setItem('activeSessionId', session.session_id);
+                    document.getElementById('sessionFaculty').textContent = session.faculty_name;
+                    document.getElementById('sessionClass').textContent = session.class_name;
+                    document.getElementById('sessionPeriod').textContent = `${session.period_hour}:00-${session.period_hour+1}:00`;
+                    document.getElementById('activeSessionInfo').style.display = 'block';
+                    document.getElementById('noSessionInfo').style.display = 'none';
+                    document.getElementById('markAttendanceBtn').style.opacity = '1';
+                    document.getElementById('markAttendanceBtn').style.pointerEvents = 'auto';
+                } else {
+                    sessionStorage.removeItem('activeSessionId');
+                    document.getElementById('activeSessionInfo').style.display = 'none';
+                    document.getElementById('noSessionInfo').style.display = 'block';
+                    document.getElementById('markAttendanceBtn').style.opacity = '0.5';
+                    document.getElementById('markAttendanceBtn').style.pointerEvents = 'none';
+                }
+            } catch (error) {
+                sessionStorage.removeItem('activeSessionId');
+                document.getElementById('activeSessionInfo').style.display = 'none';
+                document.getElementById('noSessionInfo').style.display = 'block';
+                document.getElementById('markAttendanceBtn').style.opacity = '0.5';
+                document.getElementById('markAttendanceBtn').style.pointerEvents = 'none';
+            }
+        }
+        
+        window.onload = checkActiveSession;
+    </script>
+</body>
+</html>

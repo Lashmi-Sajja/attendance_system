@@ -1,0 +1,137 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: sans-serif;
+    margin: 0;
+    padding: 0; /* Remove fixed padding from body */
+    background-color: #f4f4f4;
+    color: #333;
+}
+
+.container {
+    max-width: 800px;
+    margin: auto;
+    background: #fff;
+    padding: 20px; /* Keep padding on container */
+    border-radius: 8px;
+    box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+}
+
+.camera-container canvas {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+}
+
+h1 {
+    text-align: center;
+    color: #333;
+}
+
+p {
+    text-align: center;
+}
+
+form {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+input[type="text"],
+input[type="date"],
+select {
+    width: 80%;
+    padding: 10px;
+    margin-bottom: 10px;
+    border-radius: 4px;
+    border: 1px solid #ddd;
+}
+
+button, .button {
+    background-color: #5cb85c;
+    color: white;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    margin: 5px;
+}
+
+button:hover, .button:hover {
+    background-color: #4cae4c;
+}
+
+.options {
+    text-align: center;
+    margin: 20px 0;
+}
+
+.logout-button {
+    display: block;
+    width: 100px;
+    margin: 20px auto 0;
+    text-align: center;
+    background-color: #d9534f;
+    color: white;
+    padding: 10px;
+    border-radius: 4px;
+    text-decoration: none;
+}
+
+.logout-button:hover {
+    background-color: #c9302c;
+}
+
+.back-button {
+    display: block;
+    width: 150px;
+    margin: 20px auto 0;
+    text-align: center;
+    background-color: #f0ad4e;
+    color: white;
+    padding: 10px;
+    border-radius: 4px;
+    text-decoration: none;
+}
+
+.back-button:hover {
+    background-color: #eea236;
+}
+
+.camera-container {
+    text-align: center;
+    margin-bottom: 20px;
+    width: 100%; /* Ensure container takes full width */
+    overflow: hidden; /* Hide overflow if video is larger than container */
+}
+
+.camera-container video {
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    max-width: 100%; /* Ensure video does not exceed container width */
+    height: auto; /* Maintain aspect ratio */
+    display: block; /* Remove extra space below video */
+    margin: 0 auto; /* Center the video */
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 20px;
+}
+
+th, td {
+    padding: 8px;
+    text-align: left;
+    border-bottom: 1px solid #ddd;
+}
+
+th {
+    background-color: #f2f2f2;
+}

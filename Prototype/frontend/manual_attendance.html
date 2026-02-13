@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#5cb85c">
+    <title>Manual Attendance - Faculty</title>
+    <link rel="stylesheet" href="static/style.css">
+    <link rel="manifest" href="/manifest.json">
+</head>
+<body>
+    <div class="container">
+        <h1>Manual Attendance</h1>
+        <form id="manual-attendance-form">
+            <label for="student">Select Student:</label>
+            <select id="student" name="student" required>
+                <option value="">Loading students...</option>
+            </select>
+            <label for="date">Select Date:</label>
+            <input type="date" id="date" name="date" required>
+            <label for="period">Select Period:</label>
+            <select id="period" name="period" required>
+                <option value="9">9:00-10:00</option>
+                <option value="10">10:00-11:00</option>
+                <option value="11">11:00-12:00</option>
+                <option value="13">1:00-2:00 PM</option>
+                <option value="14">2:00-3:00 PM</option>
+                <option value="15">3:00-4:00 PM</option>
+            </select>
+            <button type="submit">Mark Attendance</button>
+        </form>
+        <p id="message"></p>
+        <a href="faculty_dashboard.html" class="back-button">Back to Dashboard</a>
+    </div>
+    <script src="static/script.js"></script>
+    <script>
+        function getServerIp() {
+            return localStorage.getItem('server_ip');
+        }
+
+        function getAccessToken() {
+            return localStorage.getItem('access_token');
+        }
+
+        async function loadStudents() {
+            const serverIp = getServerIp();
+            const accessToken = getAccessToken();
+
+            if (!serverIp || !accessToken) {
+                document.getElementById('message').innerText = 'Please log in first.';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${serverIp}/api/attendance/students`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`
+                    }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    const studentSelect = document.getElementById('student');
+                    studentSelect.innerHTML = '<option value="">Select a student</option>';
+                    data.students.forEach(student => {
+                        const option = document.createElement('option');
+                        option.value = student.id;
+                        option.textContent = student.name;
+                        studentSelect.appendChild(option);
+                    });
+                } else {
+                    document.getElementById('message').innerText = 'Failed to load students.';
+                }
+            } catch (error) {
+                console.error('Error loading students:', error);
+                document.getElementById('message').innerText = 'Network error.';
+            }
+        }
+
+        document.getElementById('manual-attendance-form').addEventListener('submit', async function(event) {
+            event.preventDefault();
+            
+            const studentId = document.getElementById('student').value;
+            const date = document.getElementById('date').value;
+            const period = document.getElementById('period').value;
+            const serverIp = getServerIp();
+            const accessToken = getAccessToken();
+
+            if (!studentId) {
+                document.getElementById('message').innerText = 'Please select a student.';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${serverIp}/api/attendance/manual-mark?student_id=${studentId}&attendance_date=${date}&period_hour=${period}`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    document.getElementById('message').innerText = `${data.message} for ${data.student_name}`;
+                    setTimeout(() => {
+                        window.location.href = 'faculty_dashboard.html';
+                    }, 2000);
+                } else {
+                    document.getElementById('message').innerText = `Error: ${data.detail}`;
+                }
+            } catch (error) {
+                console.error('Error marking attendance:', error);
+                document.getElementById('message').innerText = 'Network error.';
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', loadStudents);
+    </script>
+</body>
+</html>

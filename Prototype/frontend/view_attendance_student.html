@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#5cb85c">
+    <title>View Attendance - Student</title>
+    <link rel="stylesheet" href="static/style.css">
+    <link rel="manifest" href="/manifest.json">
+</head>
+<body>
+    <div class="container">
+        <h1>My Attendance</h1>
+        <table>
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Class</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="attendance-table-body">
+                <!-- Data loaded via JavaScript -->
+            </tbody>
+        </table>
+        <p id="message"></p>
+        <a href="student_dashboard.html" class="back-button">Back to Dashboard</a>
+    </div>
+    <script src="static/script.js"></script>
+    <script>
+        function getServerIp() {
+            return localStorage.getItem('server_ip');
+        }
+
+        function getAccessToken() {
+            return localStorage.getItem('access_token');
+        }
+
+        async function fetchAttendance() {
+            const serverIp = getServerIp();
+            const accessToken = getAccessToken();
+
+            if (!serverIp || !accessToken) {
+                document.getElementById('attendance-data').innerHTML = '<p style="color: red;">Please log in first.</p>';
+                return;
+            }
+
+            document.getElementById('attendance-data').innerHTML = '<p>Loading...</p>';
+
+            try {
+                const response = await fetch(`${serverIp}/api/attendance/student/me`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`,
+                        'Content-Type': 'application/json'
+                    }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    displayAttendance(data);
+                } else {
+                    const errorData = await response.json().catch(() => ({}));
+                    document.getElementById('attendance-data').innerHTML = 
+                        `<p style="color: red;">Failed to load attendance: ${errorData.detail || response.statusText}</p>`;
+                }
+            } catch (error) {
+                console.error('Error fetching attendance:', error);
+                document.getElementById('attendance-data').innerHTML = 
+                    `<p style="color: red;">Network error: ${error.message}</p>`;
+            }
+        }
+
+        function displayAttendance(data) {
+            const attendanceContainer = document.getElementById('attendance-data');
+            
+            if (!data.records || data.records.length === 0) {
+                attendanceContainer.innerHTML = `
+                    <h3>${data.student_name || 'Student'}</h3>
+                    <p>No attendance records found.</p>
+                `;
+                return;
+            }
+
+            let html = `<h3>${data.student_name}</h3>`;
+            html += '<table style="width: 100%; border-collapse: collapse; margin-top: 20px;">';
+            html += '<tr style="background-color: #5cb85c; color: white;"><th style="padding: 10px; border: 1px solid #ddd;">Date</th><th style="padding: 10px; border: 1px solid #ddd;">Period</th><th style="padding: 10px; border: 1px solid #ddd;">Status</th></tr>';
+            data.records.forEach(record => {
+                html += `<tr style="text-align: center;">
+                    <td style="padding: 10px; border: 1px solid #ddd;">${record.date}</td>
+                    <td style="padding: 10px; border: 1px solid #ddd;">${record.period}</td>
+                    <td style="padding: 10px; border: 1px solid #ddd; text-transform: capitalize;">${record.status}</td>
+                </tr>`;
+            });
+            html += '</table>';
+            attendanceContainer.innerHTML = html;
+        }
+
+        document.addEventListener('DOMContentLoaded', fetchAttendance);
+    </script>
+</body>
+</html>

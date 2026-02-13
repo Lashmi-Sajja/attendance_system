@@ -169,6 +169,21 @@ function getAccessToken() {
     return localStorage.getItem('access_token');
 }
 
+// Helper functions for dashboard pages
+function getToken() {
+    return localStorage.getItem('access_token');
+}
+
+function getServerUrl() {
+    // Try to get from localStorage first (set by user on login page)
+    const storedUrl = localStorage.getItem('server_ip');
+    if (storedUrl) {
+        return storedUrl.startsWith('http') ? storedUrl : `http://${storedUrl}`;
+    }
+    // Fall back to API_BASE_URL
+    return API_BASE_URL;
+}
+
 async function loginUser() {
     const messageElement = document.getElementById('message');
     if (messageElement) messageElement.innerText = 'Attempting to log in...';

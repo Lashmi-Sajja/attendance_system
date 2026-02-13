@@ -14,7 +14,8 @@ def start_session(db: Session, faculty_id: UUID, class_name: str, period_hour: i
         and_(
             AttendanceSession.faculty_id == faculty_id,
             AttendanceSession.session_date == session_date,
-            AttendanceSession.period_hour == period_hour
+            AttendanceSession.period_hour == period_hour,
+            AttendanceSession.is_active == True
         )
     ).first()
     

@@ -1,13 +1,11 @@
 # app/api/endpoints/admin.py
-from fastapi import APIRouter, Depends, HTTPException, status, File, UploadFile, Form
+from fastapi import APIRouter, Depends, HTTPException, status, Body
 from sqlalchemy.orm import Session
-import base64
-from typing import List, Optional
-import uuid # Added
+from typing import List
+import uuid
 
-from app.schemas.user import UserEnroll, User as UserSchema # UserSchema for response model
-from app.models.user import User as DBUser # DBUser for database operations
-from app.services import face_embedding_service
+from app.schemas.user import UserEnrollWithEmbedding, User as UserSchema
+from app.models.user import User as DBUser
 from app.database import get_db
 
 router = APIRouter()
@@ -17,10 +15,8 @@ ADMIN_API_KEY = "supersecretadminkey" # This should be loaded from environment v
 
 @router.post("/enroll-user", response_model=UserSchema, status_code=status.HTTP_201_CREATED)
 async def enroll_user(
-    full_name: str = Form(...),
-    role: str = Form(...),
-    file: UploadFile = File(...),
-    admin_key: str = Form(...),
+    enroll_data: UserEnrollWithEmbedding,
+    admin_key: str = Body(...),
     db: Session = Depends(get_db)
 ):
     if admin_key != ADMIN_API_KEY:
@@ -30,29 +26,24 @@ async def enroll_user(
         )
     
     # Check if user already exists by full_name
-    if db.query(DBUser).filter(DBUser.full_name == full_name).first():
+    if db.query(DBUser).filter(DBUser.full_name == enroll_data.full_name).first():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="User with this full_name already exists"
         )
 
-    # Read image content
-    image_bytes = await file.read()
-
-    # Generate face embedding
-    face_embedding = face_embedding_service.generate_embedding_from_image(image_bytes)
-
-    if face_embedding is None:
+    # The face embedding is now provided directly from the frontend
+    if not enroll_data.face_embedding:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No face detected in the provided image, or image is invalid."
+            detail="No face embedding provided."
         )
 
     # Create new user in the database
     new_user = DBUser(
-        full_name=full_name,
-        role=role,
-        face_embedding=face_embedding # This will be stored as an array of floats
+        full_name=enroll_data.full_name,
+        role=enroll_data.role,
+        face_embedding=enroll_data.face_embedding
     )
     db.add(new_user)
     db.commit()

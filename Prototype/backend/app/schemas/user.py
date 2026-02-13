@@ -11,9 +11,8 @@ class UserCreate(UserBase):
     # This schema would be used for programmatic creation where embedding is already known
     face_embedding: List[float] # Expecting a list of floats for the embedding
 
-class UserEnroll(UserBase):
-    # This schema is for enrolling users via admin API, accepting base64 image
-    image_base64: str # Base64 encoded image string
+class UserEnrollWithEmbedding(UserBase):
+    face_embedding: List[float]
 
 class User(UserBase):
     id: uuid.UUID

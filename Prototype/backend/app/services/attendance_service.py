@@ -6,23 +6,14 @@ import os
 
 from app.models.attendance import AttendanceRecord, AttendanceStatus
 from app.services.user_service import verify_face_embedding_1_to_1
+from app.services import session_service # Added
+from fastapi import HTTPException # Added
 
 def get_current_period_hour() -> int:
     """
     Returns the current period hour based on time.
     9-10: 9, 10-11: 10, 11-12: 11, 1-2: 13, 2-3: 14, 3-4: 15
-    
-    For testing: Set TEST_HOUR environment variable to override
     """
-    # Check for test override
-    test_hour = os.getenv('TEST_HOUR')
-    if test_hour:
-        hour = int(test_hour)
-        if hour in [9, 10, 11, 13, 14, 15]:
-            return hour
-        else:
-            raise ValueError(f"TEST_HOUR must be one of: 9, 10, 11, 13, 14, 15")
-    
     now = datetime.now()
     hour = now.hour
     
@@ -40,13 +31,20 @@ def verify_student_identity_and_mark_attendance(
     Verifies student identity and marks attendance for current hour.
     Raises ValueError if identity verification fails or attendance is already marked.
     """
+    if not session_id:
+        raise HTTPException(status_code=400, detail="A session ID is required to mark attendance.")
+
+    # Validate the session and get its details
+    session = session_service.validate_session_active(db, session_id)
+    
     is_student_verified = verify_face_embedding_1_to_1(db, student_id, live_embedding)
 
     if not is_student_verified:
         raise ValueError("Student identity verification failed.")
 
     today = date.today()
-    period_hour = get_current_period_hour()
+    # Use the period hour from the session, not the current time
+    period_hour = session.period_hour
     
     existing_record = db.query(AttendanceRecord).filter(
         AttendanceRecord.student_id == student_id,

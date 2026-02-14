@@ -81,6 +81,13 @@ async def verify_student(
             detail="Invalid face embedding provided."
         )
 
+    # Validate session if provided
+    if request_body.session_id:
+        try:
+            session_service.validate_session_active(db, request_body.session_id)
+        except HTTPException as e:
+            raise e # Re-raise the HTTPException from session_service
+
     try:
         attendance_record = attendance_service.verify_student_identity_and_mark_attendance(
             db, current_user.id, live_embedding, request_body.session_id

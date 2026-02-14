@@ -24,7 +24,7 @@ if FRONTEND_URL:
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=list(origins), # Middleware expects a list
+    allow_origins=["*"], # Temporarily allow all origins for testing CORS
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -3,11 +3,12 @@ from sqlalchemy.orm import Session
 from datetime import date, datetime
 import uuid
 import os
+from fastapi import HTTPException 
 
 from app.models.attendance import AttendanceRecord, AttendanceStatus
 from app.services.user_service import verify_face_embedding_1_to_1
-from app.services import session_service # Added
-from fastapi import HTTPException # Added
+from app.services import session_service
+
 
 def get_current_period_hour() -> int:
     """

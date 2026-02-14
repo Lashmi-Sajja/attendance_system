@@ -22,18 +22,12 @@
     </div>
     <script src="static/script.js"></script>
     <script>
-        function getServerIp() {
-            return localStorage.getItem('server_ip');
-        }
 
-        function getAccessToken() {
-            return localStorage.getItem('access_token');
-        }
 
         document.getElementById('view-attendance-form').addEventListener('submit', async function(event) {
             event.preventDefault();
             const date = document.getElementById('date').value;
-            const serverIp = getServerIp();
+            const serverIp = getServerUrl();
             const accessToken = getAccessToken();
 
             if (!serverIp || !accessToken) {

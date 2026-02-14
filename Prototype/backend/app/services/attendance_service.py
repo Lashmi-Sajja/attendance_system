@@ -3,9 +3,11 @@ from sqlalchemy.orm import Session
 from datetime import date, datetime
 import uuid
 import os
+from fastapi import HTTPException # Import HTTPException
 
 from app.models.attendance import AttendanceRecord, AttendanceStatus
 from app.services.user_service import verify_face_embedding_1_to_1
+from app.services import session_service # Import session_service
 
 def get_current_period_hour() -> int:
     """
@@ -46,7 +48,17 @@ def verify_student_identity_and_mark_attendance(
         raise ValueError("Student identity verification failed.")
 
     today = date.today()
-    period_hour = get_current_period_hour()
+    
+    if session_id:
+        try:
+            active_session = session_service.validate_session_active(db, session_id)
+            period_hour = active_session.period_hour
+        except HTTPException as e:
+            # Re-raise session-related HTTPExceptions as ValueErrors for 409 Conflict
+            # This aligns with the existing error handling for this endpoint
+            raise ValueError(e.detail)
+    else:
+        period_hour = get_current_period_hour()
     
     existing_record = db.query(AttendanceRecord).filter(
         AttendanceRecord.student_id == student_id,

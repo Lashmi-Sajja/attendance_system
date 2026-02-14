@@ -14,6 +14,7 @@ origins = {
     "http://localhost",
     "http://localhost:8080",
     "http://127.0.0.1:8080",
+    "https://attendance-system-wingsai-prototype.netlify.app", # Add deployed frontend
 }
 
 if FRONTEND_URL:
@@ -33,7 +34,7 @@ app.add_middleware(
 app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(admin.router, prefix="/api/admin", tags=["admin"])
 app.include_router(attendance.router, prefix="/api/attendance", tags=["attendance"])
-app.include_router(session.router, prefix="/api/attendance", tags=["session"])
+app.include_router(session.router, prefix="/api/session", tags=["session"])
 
 @app.get("/")
 def read_root():

@@ -5,7 +5,7 @@ console.log("script.js loaded.");
 // CONFIGURATION
 // ===================================================================================
 // Set the base URL for your deployed backend here.
-const API_BASE_URL = 'http://localhost:8000'; // For local testing
+const API_BASE_URL = 'https://attendance-system-rs9e.onrender.com'; // For local testing
 const MODEL_URL = './static/models';
 
 // ===================================================================================

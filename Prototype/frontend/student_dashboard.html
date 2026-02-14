@@ -35,7 +35,7 @@
     <script>
         async function checkActiveSession() {
             try {
-                const response = await fetch(`${API_BASE_URL}/api/attendance/active-session`, {
+                const response = await fetch(`${API_BASE_URL}/api/session/active-session`, {
                     headers: { 'Authorization': `Bearer ${getAccessToken()}` }
                 });
                 

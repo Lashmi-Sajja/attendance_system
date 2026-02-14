@@ -1,7 +1,23 @@
+# Node.js dependencies
 node_modules/
+
+# Python artifacts
 __pycache__/
 *.pyc
+
+# Environment variables
 .env
+
+# Virtual environments
 .venv/
+Prototype/backend/venv/
+venv/
+
+# Log files
 *.log
+
+# OS generated files
 .DS_Store
+
+# Blackbox CLI specific files
+.blackboxcli/

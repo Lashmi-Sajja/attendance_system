@@ -5,7 +5,7 @@ console.log("script.js loaded.");
 // CONFIGURATION
 // ===================================================================================
 // Set the base URL for your deployed backend here.
-const API_BASE_URL = 'https://attendance-system-rs9e.onrender.com'; // <-- IMPORTANT: Replace with your actual Render backend URL later.
+const API_BASE_URL = 'https://attendance-system-rs9e.onrender.com'; // For local testing
 const MODEL_URL = './static/models';
 
 // ===================================================================================
@@ -167,6 +167,21 @@ async function getFaceEmbedding() {
 
 function getAccessToken() {
     return localStorage.getItem('access_token');
+}
+
+// Helper functions for dashboard pages
+function getToken() {
+    return localStorage.getItem('access_token');
+}
+
+function getServerUrl() {
+    // Try to get from localStorage first (set by user on login page)
+    const storedUrl = localStorage.getItem('server_ip');
+    if (storedUrl) {
+        return storedUrl.startsWith('http') ? storedUrl : `http://${storedUrl}`;
+    }
+    // Fall back to API_BASE_URL
+    return API_BASE_URL;
 }
 
 async function loginUser() {

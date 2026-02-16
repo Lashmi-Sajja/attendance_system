@@ -38,20 +38,8 @@ The system is built around a session-based attendance model controlled by facult
 
 ```mermaid
 graph TD;
-    subgraph "User's Device (Browser)"
-        Frontend[Frontend - PWA <br> HTML, CSS, JS, face-api.js]
-    end
-
-    subgraph "Server"
-        Backend[Backend - FastAPI <br> Python]
-    end
-
-    subgraph "Database"
-        DB[PostgreSQL + pgvector]
-    end
-
-    Frontend -->|REST API (HTTPS)| Backend;
-    Backend -->|SQL| DB;
+    Frontend["User's Device (Browser)<br>Frontend - PWA<br>HTML, CSS, JS, face-api.js"] -->|REST API (HTTPS)| Backend["Server<br>Backend - FastAPI<br>Python"];
+    Backend -->|SQL| DB["Database<br>PostgreSQL + pgvector"];
 ```
 
 ## Workflow Diagram

@@ -1,93 +1,130 @@
-# team_3_attendance_system
+# Automated Facial Recognition Attendance System
 
+This project is a functional prototype of a web-based, session-based attendance system that uses facial recognition for verification. It is designed as a Progressive Web App (PWA) for a seamless experience on both desktop and mobile devices.
 
+## Core Workflow
 
-## Getting started
+The system is built around a session-based attendance model controlled by faculty members to ensure students are present in the class at the correct time.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+1.  **Start Session**: A faculty member logs in and starts an "attendance session" for a specific class and period.
+2.  **Student View**: Students can see the active session on their dashboard. The "Mark Attendance" button is only enabled when a session is active.
+3.  **Faculty Verification**: To mark attendance, a student first scans the face of the faculty member who started the session. This verifies the student is in the correct location.
+4.  **Student Verification**: After the faculty is verified, the student is prompted to scan their own face to confirm their identity.
+5.  **Attendance Marked**: Upon successful completion of both scans, the student is marked as "Present" for that session.
+6.  **End Session**: The faculty member can end the session at any time, which prevents further attendance marking.
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## Features
 
-## Add your files
+-   **Cross-Platform PWA**: Works on any modern browser and can be "installed" on a mobile device or desktop for an app-like experience.
+-   **Client-Side Facial Recognition**: For enhanced privacy and performance, facial recognition processing and embedding generation happen entirely on the user's device using `face-api.js`. Raw image data is never sent to the server.
+-   **Session-Based Control**: Faculty have full control over when attendance can be taken.
+-   **Two-Step Verification**: Ensures both student presence (via faculty scan) and identity (via self-scan).
+-   **Role-Based Dashboards**: Separate, tailored views for Students and Faculty.
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+## Technology Stack
 
+-   **Backend**: Python with **FastAPI** for creating a high-performance API.
+-   **Database**: **PostgreSQL** with the **`pgvector`** extension for efficient vector similarity searches (for face matching).
+-   **ORM & Migrations**: **SQLAlchemy** and **Alembic**.
+-   **Frontend**: **HTML, CSS, and vanilla JavaScript**.
+-   **Facial Recognition (Client-Side)**: **`face-api.js`** built on TensorFlow.js.
+-   **Authentication**: Passwordless, using **JWT tokens** issued upon a successful facial login.
+
+---
+
+## Setup and Local Development
+
+Follow these steps to run the project on your local machine.
+
+### Prerequisites
+
+-   Git
+-   Python 3.8+ and `pip`
+-   PostgreSQL server with the `pgvector` extension enabled.
+
+### 1. Clone the Repository
+
+```bash
+git clone https://repo.we4shakthi.in/wingsai/team_3_attendance_system.git
+cd team_3_attendance_system
 ```
-cd existing_repo
-git remote add origin https://repo.we4shakthi.in/wingsai/team_3_attendance_system.git
-git branch -M main
-git push -uf origin main
-```
 
-## Integrate with your tools
+### 2. Backend Setup
 
-- [ ] [Set up project integrations](https://repo.we4shakthi.in/wingsai/team_3_attendance_system/-/settings/integrations)
+1.  **Navigate to the backend directory:**
+    ```bash
+    cd Prototype/backend
+    ```
 
-## Collaborate with your team
+2.  **Create and activate a virtual environment:**
+    ```bash
+    # For Unix/macOS
+    python3 -m venv venv
+    source venv/bin/activate
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Set auto-merge](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+    # For Windows
+    python -m venv venv
+    .\venv\Scripts\activate
+    ```
 
-## Test and Deploy
+3.  **Install Python dependencies:**
+    ```bash
+    pip install -r requirements.txt
+    ```
 
-Use the built-in continuous integration in GitLab.
+4.  **Configure Environment Variables:**
+    Create a `.env` file by copying the example:
+    ```bash
+    cp .env.example .env
+    ```
+    Now, edit the `.env` file and set your database connection string and a JWT secret:
+    ```
+    DATABASE_URL=postgresql://YOUR_DB_USER:YOUR_DB_PASSWORD@localhost:5432/attendance_db
+    JWT_SECRET=a-very-strong-and-long-random-secret-key-please-change-me
+    ```
+    > **Note:** Generate a secure secret key. You can use Python to generate one:
+    > `python -c 'import secrets; print(secrets.token_hex(32))'`
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+5.  **Run Database Migrations:**
+    Apply all database schema changes with Alembic:
+    ```bash
+    alembic upgrade head
+    ```
 
-***
+6.  **Start the Backend Server:**
+    ```bash
+    uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+    ```
+    The backend API will now be running at `http://localhost:8000`.
 
-# Editing this README
+### 3. Frontend Setup
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+1.  **Modify API URL for Local Development:**
+    Open the main JavaScript file: `Prototype/frontend/static/script.js`.
+    Find the `API_BASE_URL` constant and change it to your local backend URL:
+    ```javascript
+    // Change this line for local development
+    const API_BASE_URL = 'http://localhost:8000';
+    ```
 
-## Suggestions for a good README
+2.  **Navigate to the frontend directory:**
+    Open a **new terminal window** and go to:
+    ```bash
+    cd Prototype/frontend
+    ```
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+3.  **Start the Frontend Server:**
+    Serve the frontend files using Python's built-in HTTP server:
+    ```bash
+    python -m http.server 8080
+    ```
+    The frontend will now be accessible at `http://localhost:8080`.
 
-## Name
-Choose a self-explaining name for your project.
+### 4. Access the Application
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+-   Open your web browser and navigate to **`http://localhost:8080`**.
+-   You will be redirected to the login page.
+-   To use the application, you must first enroll users. You can do this via the interactive API documentation (Swagger UI) provided by FastAPI.
+    -   Go to `http://localhost:8000/docs`.
+    -   Use the `/api/admin/enroll-user` endpoint to create new student and faculty users. You will need image files for this step.
+-   Once users are enrolled, you can log in with their faces via the main application.

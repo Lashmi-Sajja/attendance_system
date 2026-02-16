@@ -2,6 +2,10 @@
 
 This project is a functional prototype of a web-based, session-based attendance system that uses facial recognition for verification. It is designed as a Progressive Web App (PWA) for a seamless experience on both desktop and mobile devices.
 
+## Deployed Application
+
+You can access the live prototype here: [https://attendance-system-wingsai-prototype.netlify.app/](https://attendance-system-wingsai-prototype.netlify.app/)
+
 ## Core Workflow
 
 The system is built around a session-based attendance model controlled by faculty members to ensure students are present in the class at the correct time.

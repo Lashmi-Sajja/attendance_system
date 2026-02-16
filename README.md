@@ -34,6 +34,61 @@ The system is built around a session-based attendance model controlled by facult
 -   **Facial Recognition (Client-Side)**: **`face-api.js`** built on TensorFlow.js.
 -   **Authentication**: Passwordless, using **JWT tokens** issued upon a successful facial login.
 
+## Architecture Diagram
+
+```mermaid
+graph TD;
+    subgraph "User's Device (Browser)"
+        Frontend[Frontend - PWA <br> HTML, CSS, JS, face-api.js]
+    end
+
+    subgraph "Server"
+        Backend[Backend - FastAPI <br> Python]
+    end
+
+    subgraph "Database"
+        DB[PostgreSQL + pgvector]
+    end
+
+    Frontend -->|REST API (HTTPS)| Backend;
+    Backend -->|SQL| DB;
+```
+
+## Workflow Diagram
+
+```mermaid
+sequenceDiagram
+    participant Student
+    participant Faculty
+    participant Frontend
+    participant Backend
+
+    Faculty->>Backend: Start Session
+    Backend-->>Faculty: Session Started
+
+    Student->>Frontend: View Dashboard
+    Frontend->>Backend: Get Active Session
+    Backend-->>Frontend: Active Session Details
+    Frontend-->>Student: Display Active Session
+
+    Student->>Frontend: Click "Mark Attendance"
+    Frontend->>Student: Prompt for Faculty Scan
+    Student->>Faculty: Scan Faculty's Face
+    Faculty-->>Frontend: Capture Faculty Face Embedding
+
+    Frontend->>Backend: Verify Faculty
+    Backend-->>Frontend: Faculty Verified
+
+    Frontend->>Student: Prompt for Student Scan
+    Student->>Frontend: Capture Student Face Embedding
+
+    Frontend->>Backend: Mark Attendance
+    Backend-->>Frontend: Attendance Marked Successfully
+
+    Faculty->>Backend: End Session
+    Backend-->>Faculty: Session Ended
+```
+
 ---
 
 ## Setup and Local Development

@@ -4,7 +4,7 @@ This project is a functional prototype of a web-based, session-based attendance 
 
 ## Deployed Application
 
-You can access the live prototype here: [https://attendance-system-wingsai-prototype.netlify.app/](https://attendance-system-wingsai-prototype.netlify.app/)
+You can access the live prototype [here](https://attendance-system-wingsai-prototype.netlify.app/).
 
 ## Core Workflow
 

@@ -38,6 +38,7 @@ async def verify_faculty(
         )
     
     # Validate session if provided
+    session = None
     if request_body.session_id:
         session = session_service.validate_session_active(db, request_body.session_id)
         # Verify against session's faculty
@@ -58,7 +59,21 @@ async def verify_faculty(
                 detail="Faculty not recognized."
             )
 
-    return {"message": "Faculty verified successfully! Proceed to self-scan.", "faculty_name": faculty_user.full_name}
+    # Mark attendance for the logged-in student (already verified during login)
+    try:
+        attendance_record = attendance_service.verify_student_identity_and_mark_attendance(
+            db, current_user.id, live_embedding, request_body.session_id
+        )
+        return {
+            "message": "Attendance marked successfully!",
+            "faculty_name": faculty_user.full_name,
+            "student_name": current_user.full_name,
+            "attendance_date": attendance_record.attendance_date,
+            "period": f"{attendance_record.period_hour}:00-{attendance_record.period_hour+1}:00",
+            "status": attendance_record.status.value
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))
 
 
 @router.post("/verify-student", status_code=status.HTTP_201_CREATED)

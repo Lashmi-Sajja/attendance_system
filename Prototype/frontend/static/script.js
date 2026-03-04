@@ -208,6 +208,7 @@ async function loginUser() {
         if (response.ok) {
             localStorage.setItem('access_token', data.access_token);
             localStorage.setItem('user_type', data.user_type); // Store user role
+            localStorage.setItem('server_ip', API_BASE_URL); // Ensure server_ip is set
             const userType = data.user_type; 
             const username = data.username;
             if (messageElement) messageElement.innerText = `Welcome ${username}! Login successful.`;

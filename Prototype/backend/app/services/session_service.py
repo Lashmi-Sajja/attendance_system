@@ -73,6 +73,17 @@ def get_active_session(db: Session, session_date: date = None, period_hour: int 
     
     return query.first()
 
+def get_all_active_sessions(db: Session, session_date: date = None):
+    if session_date is None:
+        session_date = date.today()
+    
+    return db.query(AttendanceSession).filter(
+        and_(
+            AttendanceSession.session_date == session_date,
+            AttendanceSession.is_active == True
+        )
+    ).all()
+
 def validate_session_active(db: Session, session_id: UUID):
     session = db.query(AttendanceSession).filter(AttendanceSession.id == session_id).first()
     

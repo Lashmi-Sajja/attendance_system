@@ -57,6 +57,7 @@
                 if (response.ok) {
                     const session = await response.json();
                     currentSessionId = session.session_id;
+                    sessionStorage.setItem('activeSessionId', session.session_id);
                     document.getElementById('activeClassName').textContent = session.class_name;
                     document.getElementById('activePeriod').textContent = `${session.period_hour}:00-${session.period_hour+1}:00`;
                     document.getElementById('activeStartTime').textContent = new Date(session.started_at).toLocaleTimeString();
@@ -120,6 +121,7 @@
                     const result = await response.json();
                     alert(`Session ended! Total students present: ${result.total_students_present}`);
                     currentSessionId = null;
+                    sessionStorage.removeItem('activeSessionId');
                     checkActiveSession();
                 } else {
                     const error = await response.json();

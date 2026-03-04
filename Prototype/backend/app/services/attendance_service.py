@@ -26,11 +26,11 @@ def get_current_period_hour() -> int:
         raise ValueError("No active class period at this time")
 
 def verify_student_identity_and_mark_attendance(
-    db: Session, student_id: uuid.UUID, live_embedding: List[float], session_id: uuid.UUID = None
+    db: Session, student_id: uuid.UUID, session_id: uuid.UUID = None
 ) -> AttendanceRecord:
     """
-    Verifies student identity and marks attendance for current hour.
-    Raises ValueError if identity verification fails or attendance is already marked.
+    Marks attendance for authenticated student.
+    Student identity already verified via JWT token during login.
     """
     if not session_id:
         raise HTTPException(status_code=400, detail="A session ID is required to mark attendance.")
@@ -38,11 +38,6 @@ def verify_student_identity_and_mark_attendance(
     # Validate the session and get its details
     session = session_service.validate_session_active(db, session_id)
     
-    is_student_verified = verify_face_embedding_1_to_1(db, student_id, live_embedding)
-
-    if not is_student_verified:
-        raise ValueError("Student identity verification failed.")
-
     today = date.today()
     # Use the period hour from the session, not the current time
     period_hour = session.period_hour

@@ -62,7 +62,7 @@ async def verify_faculty(
     # Mark attendance for the logged-in student (already verified during login)
     try:
         attendance_record = attendance_service.verify_student_identity_and_mark_attendance(
-            db, current_user.id, live_embedding, request_body.session_id
+            db, current_user.id, request_body.session_id
         )
         return {
             "message": "Attendance marked successfully!",
@@ -105,7 +105,7 @@ async def verify_student(
 
     try:
         attendance_record = attendance_service.verify_student_identity_and_mark_attendance(
-            db, current_user.id, live_embedding, request_body.session_id
+            db, current_user.id, request_body.session_id
         )
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e))

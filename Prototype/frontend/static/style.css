@@ -107,17 +107,34 @@ button:hover, .button:hover {
 .camera-container {
     text-align: center;
     margin-bottom: 20px;
-    width: 100%; /* Ensure container takes full width */
-    overflow: hidden; /* Hide overflow if video is larger than container */
+    width: 100%;
+    overflow: hidden;
+    position: relative;
 }
 
 .camera-container video {
     border: 1px solid #ddd;
     border-radius: 4px;
-    max-width: 100%; /* Ensure video does not exceed container width */
-    height: auto; /* Maintain aspect ratio */
-    display: block; /* Remove extra space below video */
-    margin: 0 auto; /* Center the video */
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+}
+
+#liveness-overlay {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    background: rgba(0, 0, 0, 0.8);
+    color: white;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    z-index: 10;
+}
+
+#liveness-overlay div {
+    margin: 5px 0;
 }
 
 table {

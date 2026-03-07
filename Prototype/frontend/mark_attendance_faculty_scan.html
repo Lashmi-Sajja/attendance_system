@@ -8,56 +8,108 @@
     <link rel="stylesheet" href="static/style.css">
     <link rel="manifest" href="/manifest.json">
     <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <script src="static/liveness.js"></script>
 </head>
 <body>
     <div class="container">
         <h1>Mark Attendance</h1>
-        <p>Scan the faculty's face to continue.</p>
+        <p>Point your camera at the faculty and wait for verification.</p>
         <div class="camera-container">
             <video id="video" autoplay></video>
             <canvas id="canvas" style="display: none;"></canvas>
+            <div id="liveness-overlay">
+                <div id="zoom-status">📏 Zoom: Checking...</div>
+                <div id="liveness-status">👁️ Liveness: Waiting...</div>
+            </div>
         </div>
-        <button id="scan-faculty-button">Verify Faculty</button>
         <button id="switch-camera-button">Switch Camera</button>
         <p id="message"></p>
         <a href="student_dashboard.html" class="back-button">Back to Dashboard</a>
     </div>
     <script src="static/script.js"></script>
     <script>
+        let livenessDetector;
+        let detectionInterval;
+        let attemptCount = 0;
+        const maxAttempts = 3;
+
         document.addEventListener('DOMContentLoaded', async () => {
             await loadFaceApiModels();
-            startCamera('environment'); // Default to rear camera for faculty scan
+            startCamera('environment');
+            livenessDetector = new LivenessDetector();
+            startLivenessDetection();
         });
 
-        document.getElementById('switch-camera-button').addEventListener('click', switchCamera);
+        document.getElementById('switch-camera-button').addEventListener('click', () => {
+            switchCamera();
+            livenessDetector.reset();
+        });
 
         window.addEventListener('beforeunload', () => {
             stopCamera();
+            if (detectionInterval) clearInterval(detectionInterval);
         });
 
-        document.getElementById('scan-faculty-button').addEventListener('click', async () => {
-            const messageElement = document.getElementById('message');
-            if (messageElement) messageElement.innerText = 'Verifying faculty and marking attendance...';
-            
-            const faceEmbedding = await getFaceEmbedding();
+        async function startLivenessDetection() {
+            const video = document.getElementById('video');
+            const zoomStatus = document.getElementById('zoom-status');
+            const livenessStatus = document.getElementById('liveness-status');
 
-            if (!faceEmbedding) {
-                return; // Message handled by getFaceEmbedding
-            }
+            detectionInterval = setInterval(async () => {
+                if (!video.srcObject) return;
+
+                try {
+                    const detection = await faceapi.detectSingleFace(
+                        video,
+                        new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 })
+                    ).withFaceLandmarks().withFaceDescriptor();
+
+                    if (!detection) {
+                        zoomStatus.innerText = '📏 Zoom: No face detected';
+                        livenessStatus.innerText = '👁️ Liveness: Waiting...';
+                        return;
+                    }
+
+                    const isZoomed = livenessDetector.checkZoom(detection);
+                    zoomStatus.innerText = isZoomed ? '📏 Zoom: ✓ Good distance' : '📏 Zoom: Move closer';
+                    zoomStatus.style.color = isZoomed ? '#5cb85c' : '#f0ad4e';
+
+                    if (!isZoomed) {
+                        livenessStatus.innerText = '👁️ Liveness: Waiting for zoom...';
+                        return;
+                    }
+
+                    livenessDetector.detectBlink(detection.landmarks);
+                    livenessDetector.detectHeadMovement(detection.landmarks);
+                    
+                    if (livenessDetector.isLivenessVerified()) {
+                        livenessStatus.innerText = '👁️ Liveness: ✓ Verified';
+                        livenessStatus.style.color = '#5cb85c';
+                        clearInterval(detectionInterval);
+                        await submitAttendance(Array.from(detection.descriptor));
+                    } else {
+                        livenessStatus.innerText = '👁️ Liveness: Detecting...';
+                        livenessStatus.style.color = '#f0ad4e';
+                    }
+                } catch (error) {
+                    console.error('Detection error:', error);
+                }
+            }, 100);
+        }
+
+        async function submitAttendance(faceEmbedding) {
+            const messageElement = document.getElementById('message');
+            messageElement.innerText = 'Submitting attendance...';
 
             const accessToken = getAccessToken();
-
             if (!accessToken) {
-                if (messageElement) messageElement.innerText = 'Authentication error. Please log in again.';
-                console.error('Authentication error: Access Token missing.');
+                messageElement.innerText = 'Authentication error. Please log in again.';
                 return;
             }
 
             const sessionId = sessionStorage.getItem('activeSessionId');
             const requestBody = { live_embedding: faceEmbedding };
-            if (sessionId) {
-                requestBody.session_id = sessionId;
-            }
+            if (sessionId) requestBody.session_id = sessionId;
 
             try {
                 const response = await fetch(`${API_BASE_URL}/api/attendance/verify-faculty`, {
@@ -72,22 +124,29 @@
                 const data = await response.json();
 
                 if (response.ok) {
-                    if (messageElement) {
-                        messageElement.innerText = `${data.message}\nFaculty: ${data.faculty_name}\nPeriod: ${data.period}\nStatus: ${data.status}`;
-                        messageElement.style.whiteSpace = 'pre-line';
-                    }
-                    setTimeout(() => {
-                        window.location.href = 'student_dashboard.html';
-                    }, 3000);
+                    messageElement.innerText = `✓ Attendance marked!\nFaculty: ${data.faculty_name}\nPeriod: ${data.period}`;
+                    messageElement.style.whiteSpace = 'pre-line';
+                    setTimeout(() => window.location.href = 'student_dashboard.html', 2000);
                 } else {
-                    if (messageElement) messageElement.innerText = `Error: ${data.detail || 'Unknown error'}`;
-                    console.error('Verification failed:', data);
+                    attemptCount++;
+                    if (attemptCount < maxAttempts) {
+                        messageElement.innerText = `Failed: ${data.detail}\nRetrying... (${attemptCount}/${maxAttempts})`;
+                        livenessDetector.reset();
+                        setTimeout(() => startLivenessDetection(), 2000);
+                    } else {
+                        messageElement.innerText = `Failed after ${maxAttempts} attempts. Please contact faculty for manual attendance.`;
+                    }
                 }
             } catch (error) {
-                if (messageElement) messageElement.innerText = 'Network error or server unreachable.';
-                console.error('Fetch error:', error);
+                attemptCount++;
+                if (attemptCount < maxAttempts) {
+                    messageElement.innerText = `Network error. Retrying... (${attemptCount}/${maxAttempts})`;
+                    setTimeout(() => submitAttendance(faceEmbedding), 2000);
+                } else {
+                    messageElement.innerText = 'Network error. Please contact faculty for manual attendance.';
+                }
             }
-        });
+        }
     </script>
 </body>
 </html>

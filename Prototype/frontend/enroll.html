@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enroll User</title>
+    <link rel="stylesheet" href="static/style.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>Enroll New User</h1>
+        <form id="enroll-form">
+            <label for="full_name">Full Name:</label>
+            <input type="text" id="full_name" required>
+            
+            <label for="role">Role:</label>
+            <select id="role" required>
+                <option value="student">Student</option>
+                <option value="faculty">Faculty</option>
+            </select>
+            
+            <div class="camera-container">
+                <video id="video" autoplay></video>
+                <canvas id="canvas" style="display: none;"></canvas>
+            </div>
+            
+            <button type="button" id="capture-button">Capture Face</button>
+            <button type="submit" id="enroll-button" disabled>Enroll User</button>
+        </form>
+        <p id="message"></p>
+    </div>
+    <script src="static/script.js"></script>
+    <script>
+        let capturedEmbedding = null;
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadFaceApiModels();
+            startCamera('user');
+        });
+
+        document.getElementById('capture-button').addEventListener('click', async () => {
+            const messageElement = document.getElementById('message');
+            messageElement.innerText = 'Capturing face...';
+            
+            capturedEmbedding = await getFaceEmbedding();
+            
+            if (capturedEmbedding) {
+                messageElement.innerText = '✓ Face captured successfully!';
+                document.getElementById('enroll-button').disabled = false;
+            }
+        });
+
+        document.getElementById('enroll-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const messageElement = document.getElementById('message');
+            const fullName = document.getElementById('full_name').value;
+            const role = document.getElementById('role').value;
+            
+            if (!capturedEmbedding) {
+                messageElement.innerText = 'Please capture face first!';
+                return;
+            }
+
+            messageElement.innerText = 'Enrolling user...';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/admin/enroll-user`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        enroll_data: {
+                            full_name: fullName,
+                            role: role,
+                            face_embedding: capturedEmbedding
+                        },
+                        admin_key: "supersecretadminkey"
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    messageElement.innerText = `✓ ${fullName} enrolled successfully as ${role}!`;
+                    document.getElementById('enroll-form').reset();
+                    capturedEmbedding = null;
+                    document.getElementById('enroll-button').disabled = true;
+                } else {
+                    messageElement.innerText = `Error: ${data.detail}`;
+                }
+            } catch (error) {
+                messageElement.innerText = 'Network error: ' + error.message;
+            }
+        });
+    </script>
+</body>
+</html>

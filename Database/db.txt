@@ -1,0 +1,120 @@
+1️⃣ CLASS Table
+
+Instead of separate batch + department + section, we combine them into one table.
+
+CLASS
+-----
+class_id (PK)
+batch_year
+department
+year
+section
+
+Example:
+
+class_id	batch	dept	year	section
+1	2023	CSE	2	A
+2	2023	CSE	2	B
+2️⃣ STUDENT Table
+STUDENT
+-------
+roll_no (PK)
+stdent_face_embedding
+class_id (FK)
+
+Each student belongs to one class.
+
+3️⃣ FACULTY Table
+FACULTY
+-------
+faculty_id (PK)
+faculty_face_embedding
+department
+4️⃣ SUBJECT Table
+SUBJECT
+-------
+subject_id (PK)
+subject_name
+5️⃣ FACULTY_ASSIGNMENT Table
+
+This connects faculty + subject + class.
+
+FACULTY_ASSIGNMENT
+------------------
+assign_id (PK)
+faculty_id (FK)
+subject_id (FK)
+class_id (FK)
+total_sessions
+
+Example:
+
+assign_id	faculty	subject	class
+10	F1	DBMS	CSE2A
+
+When faculty starts a session → total_sessions increases.
+
+6️⃣ ATTENDANCE Table (Important)
+
+Stores date and sessions attended.
+
+ATTENDANCE
+----------
+attendance_id (PK)
+roll_no (FK)
+assign_id (FK)
+attendance_date
+sessions_attended
+
+Example:
+
+roll_no	subject	date	sessions
+22CS101	DBMS	2026-03-10	2
+22CS102	DBMS	2026-03-10	1
+
+Meaning:
+
+On March 10, DBMS had 2 sessions
+
+Student 22CS101 attended both
+
+🔗 Relationship Flow
+CLASS
+   |
+STUDENT
+
+FACULTY ----
+            \
+             FACULTY_ASSIGNMENT
+            /
+SUBJECT ----
+
+FACULTY_ASSIGNMENT
+        |
+        |
+     ATTENDANCE
+        |
+      STUDENT
+Example Workflow
+1️⃣ Faculty starts 3 sessions today
+
+Update:
+
+UPDATE FACULTY_ASSIGNMENT
+SET total_sessions = total_sessions + 3
+WHERE assign_id = 10;
+2️⃣ Students mark attendance
+INSERT INTO ATTENDANCE
+(roll_no, assign_id, attendance_date, sessions_attended)
+VALUES
+('22CS101', 10, '2026-03-10', 3);
+Calculate Attendance Percentage
+SELECT 
+s.roll_no,
+SUM(a.sessions_attended) AS attended,
+fa.total_sessions,
+(SUM(a.sessions_attended) * 100.0 / fa.total_sessions) AS percentage
+FROM STUDENT s
+JOIN ATTENDANCE a ON s.roll_no = a.roll_no
+JOIN FACULTY_ASSIGNMENT fa ON a.assign_id = fa.assign_id
+GROUP BY s.roll_no, fa.total_sessions;

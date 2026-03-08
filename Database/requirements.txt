@@ -1,0 +1,6 @@
+psycopg2-binary
+deepface
+tensorflow
+numpy
+Pillow
+setuptools

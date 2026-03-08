@@ -5,7 +5,7 @@ console.log("script.js loaded.");
 // CONFIGURATION
 // ===================================================================================
 // Set the base URL for your deployed backend here.
-const API_BASE_URL = 'https://attendance-system-rs9e.onrender.com'; // For local testing
+const API_BASE_URL = 'http://localhost:8000'; // For local testing
 const MODEL_URL = './static/models';
 
 // ===================================================================================
@@ -73,9 +73,9 @@ async function startCamera(facingMode = 'user') {
                 break;
             }
         }
-        
+
         if (!idealDeviceId && videoDevices.length > 0) {
-            idealDeviceId = videoDevices[0].deviceId; 
+            idealDeviceId = videoDevices[0].deviceId;
             console.warn(`Ideal camera for facing mode '${facingMode}' not found, falling back to:`, videoDevices[0].label);
         } else if (!idealDeviceId && videoDevices.length === 0) {
             console.error("No video input devices found.");
@@ -135,7 +135,7 @@ async function getFaceEmbedding() {
     try {
         const detections = await faceapi.detectSingleFace(
             video,
-            new faceapi.TinyFaceDetectorOptions({ 
+            new faceapi.TinyFaceDetectorOptions({
                 inputSize: 416,
                 scoreThreshold: 0.6
             })
@@ -209,10 +209,10 @@ async function loginUser() {
             localStorage.setItem('access_token', data.access_token);
             localStorage.setItem('user_type', data.user_type); // Store user role
             localStorage.setItem('server_ip', API_BASE_URL); // Ensure server_ip is set
-            const userType = data.user_type; 
+            const userType = data.user_type;
             const username = data.username;
             if (messageElement) messageElement.innerText = `Welcome ${username}! Login successful.`;
-            
+
             setTimeout(() => {
                 if (userType === 'student') {
                     window.location.href = 'student_dashboard.html';
@@ -223,7 +223,7 @@ async function loginUser() {
                     window.location.href = 'index.html';
                 }
             }, 2000);
-            
+
         } else {
             if (messageElement) messageElement.innerText = `Login failed: ${data.detail || 'Unknown error'}`;
             console.error('Login failed:', data);
@@ -237,7 +237,7 @@ async function loginUser() {
 async function verifyFace(endpoint, successRedirect, failureMessage) {
     const messageElement = document.getElementById('message');
     if (messageElement) messageElement.innerText = 'Verifying face...';
-    
+
     const faceEmbedding = await getFaceEmbedding();
 
     if (!faceEmbedding) {

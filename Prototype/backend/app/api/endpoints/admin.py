@@ -25,13 +25,6 @@ async def enroll_user(
             detail="Invalid admin key"
         )
     
-    # Check if user already exists by full_name
-    if db.query(DBUser).filter(DBUser.full_name == enroll_data.full_name).first():
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="User with this full_name already exists"
-        )
-
     # The face embedding is now provided directly from the frontend
     if not enroll_data.face_embedding:
         raise HTTPException(
@@ -39,9 +32,27 @@ async def enroll_user(
             detail="No face embedding provided."
         )
 
+    # Check if user already exists by full_name or roll_number
+    existing_user = None
+    if enroll_data.roll_number:
+        existing_user = db.query(DBUser).filter(DBUser.roll_number == enroll_data.roll_number).first()
+    if not existing_user:
+        existing_user = db.query(DBUser).filter(DBUser.full_name == enroll_data.full_name).first()
+    
+    if existing_user:
+        # UPDATE existing user with new face embedding
+        existing_user.face_embedding = enroll_data.face_embedding
+        existing_user.full_name = enroll_data.full_name
+        existing_user.roll_number = enroll_data.roll_number
+        existing_user.role = enroll_data.role
+        db.commit()
+        db.refresh(existing_user)
+        return existing_user
+    
     # Create new user in the database
     new_user = DBUser(
         full_name=enroll_data.full_name,
+        roll_number=enroll_data.roll_number,
         role=enroll_data.role,
         face_embedding=enroll_data.face_embedding
     )

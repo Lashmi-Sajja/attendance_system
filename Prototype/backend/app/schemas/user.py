@@ -5,6 +5,7 @@ from typing import List
 
 class UserBase(BaseModel):
     full_name: str
+    roll_number: str | None = None
     role: str # 'student' or 'faculty'
 
 class UserCreate(UserBase):

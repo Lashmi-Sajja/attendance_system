@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enroll Users from Images</title>
+    <!-- Use local face-api.js just like the main app does -->
+    <script src="static/lib/face-api.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .card {
+            border: 1px solid #ccc;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        input[type="text"],
+        select {
+            width: 100%;
+            padding: 8px;
+            box-sizing: border-box;
+        }
+
+        button {
+            padding: 10px 15px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            background: #ccc;
+        }
+
+        #preview {
+            max-width: 300px;
+            margin-top: 10px;
+            display: none;
+        }
+
+        #status {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 4px;
+            display: none;
+        }
+
+        .success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .info {
+            background: #cce5ff;
+            color: #004085;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>Enroll User from Image File</h1>
+    <p>Use this tool to read a picture (e.g., from your Google Drive folder) and enroll the user into the local
+        database.</p>
+
+    <div class="card">
+        <h2 id="model-status">Loading Face Models...</h2>
+
+        <div class="form-group">
+            <label for="fullName">Full Name</label>
+            <input type="text" id="fullName" placeholder="e.g. John Doe" required>
+        </div>
+
+        <div class="form-group">
+            <label for="rollNumber">Roll Number (Optional for Faculty)</label>
+            <input type="text" id="rollNumber" placeholder="e.g. 22WH1A0123">
+        </div>
+
+        <div class="form-group">
+            <label for="role">Role</label>
+            <select id="role">
+                <option value="student">Student</option>
+                <option value="faculty">Faculty</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label for="imageFile">Select Image File</label>
+            <input type="file" id="imageFile" accept="image/*" disabled>
+        </div>
+
+        <img id="preview" />
+
+        <div class="form-group" style="margin-top: 20px;">
+            <button id="enrollBtn" disabled>Generate Embedding & Enroll User</button>
+        </div>
+
+        <div id="status"></div>
+    </div>
+
+    <script>
+        // We will default to local server, but allow Python Playwright script to override these 
+        // if running via file:// protocol
+        window.API_BASE_URL = window.API_BASE_URL || 'http://localhost:8000';
+        window.MODEL_URL = window.MODEL_URL || 'http://localhost:8080/static/models';
+        let isModelLoaded = false;
+        const ADMIN_API_KEY = "supersecretadminkey"; // from your admin.py file
+
+        const statusEl = document.getElementById('status');
+        const previewEl = document.getElementById('preview');
+        const enrollBtn = document.getElementById('enrollBtn');
+        const imageInput = document.getElementById('imageFile');
+        let currentImageElement = null;
+
+        function showStatus(msg, type) {
+            statusEl.textContent = msg;
+            statusEl.className = type;
+            statusEl.style.display = 'block';
+        }
+
+        async function loadModels() {
+            try {
+                // We use the tinyFaceDetector options for faster local processing
+                await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+                await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
+                await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
+
+                document.getElementById('model-status').textContent = '✅ Face Models Loaded. Ready to Enroll!';
+                imageInput.disabled = false;
+                isModelLoaded = true;
+            } catch (error) {
+                console.error('Error loading models:', error);
+                document.getElementById('model-status').textContent = '❌ Error loading models. Check console.';
+            }
+        }
+
+        // Handle image selection
+        imageInput.addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            // Display preview
+            previewEl.src = URL.createObjectURL(file);
+            previewEl.style.display = 'block';
+
+            // Wait for image to load to create HTMLImageElement for face-api
+            const img = await faceapi.bufferToImage(file);
+            currentImageElement = img;
+            enrollBtn.disabled = false;
+            showStatus('Image loaded. Ready to extract facial features.', 'info');
+        });
+
+        // Handle Enrollment
+        enrollBtn.addEventListener('click', async () => {
+            const fullName = document.getElementById('fullName').value.trim();
+            const rollNumber = document.getElementById('rollNumber').value.trim();
+            const role = document.getElementById('role').value;
+
+            if (!fullName) {
+                showStatus('Please enter a full name.', 'error');
+                return;
+            }
+
+            if (!currentImageElement) {
+                showStatus('Please select an image first.', 'error');
+                return;
+            }
+
+            enrollBtn.disabled = true;
+            showStatus('Detecting face in image (this might take a second)...', 'info');
+
+            try {
+                // Detect face
+                const detection = await faceapi.detectSingleFace(
+                    currentImageElement,
+                    new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 })
+                ).withFaceLandmarks().withFaceDescriptor();
+
+                if (!detection) {
+                    showStatus('Could not detect a clear face in this image. Please try a different photo where the face is clearly visible.', 'error');
+                    enrollBtn.disabled = false;
+                    return;
+                }
+
+                showStatus('Face detected! Enrolling user in database...', 'info');
+
+                // Convert Float32Array to standard JS Array for JSON payload
+                const faceEmbedding = Array.from(detection.descriptor);
+
+                // Send to backend
+                const response = await fetch(`${API_BASE_URL}/api/admin/enroll-user`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        admin_key: ADMIN_API_KEY,
+                        enroll_data: {
+                            full_name: fullName,
+                            roll_number: rollNumber || null,
+                            role: role,
+                            face_embedding: faceEmbedding
+                        }
+                    })
+                });
+
+                const result = await response.json();
+
+                if (response.ok) {
+                    showStatus(`Success! Enrolled ${result.full_name} (${result.role}). ID: ${result.id}`, 'success');
+                    // Reset form
+                    document.getElementById('fullName').value = '';
+                    imageInput.value = '';
+                    previewEl.style.display = 'none';
+                    currentImageElement = null;
+                } else {
+                    showStatus(`Enrollment Failed: ${result.detail}`, 'error');
+                }
+
+            } catch (err) {
+                console.error(err);
+                showStatus(`An error occurred: ${err.message}`, 'error');
+            }
+
+            // Re-enable in case they want to try again
+            enrollBtn.disabled = (currentImageElement === null);
+        });
+
+        // Initialize
+        window.onload = loadModels;
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,10 @@
+{
+  "class_rooms": [
+    {"class_name": "Software Engineering", "class_code": "CSE-SE-2A"},
+    {"class_name": "Database Systems", "class_code": "CSE-DBMS-2A"}
+  ],
+  "entries": [
+    {"class_code": "CSE-SE-2A", "faculty_name": "Test Faculty 1", "day_of_week": "monday", "period_hour": 9},
+    {"class_code": "CSE-DBMS-2A", "faculty_name": "Test Faculty 1", "day_of_week": "wednesday", "period_hour": 10}
+  ]
+}

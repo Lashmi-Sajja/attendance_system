@@ -63,7 +63,19 @@ python -m http.server 8080
 - `POST /api/attendance/verify-student` - Verify student and mark attendance
 - `GET /api/attendance/student/me` - Get student's attendance records
 - `GET /api/attendance/faculty/view` - View class attendance
-- `POST /api/attendance/manual` - Manual attendance marking
+- `POST /api/attendance/manual-mark` - Manual attendance marking
+- `POST /api/timetable/classes` - Create class room
+- `POST /api/timetable/entries` - Create timetable slot
+- `GET /api/timetable/daily` - List timetable for a day
+- `GET /api/timetable/active` - Get active timetable slot from server time
+
+## Timetable Test Data
+
+```bash
+cd Prototype/backend
+alembic upgrade head
+python scripts/seed_timetable_test_data.py --file data/timetable_test_data.json
+```
 
 ## Tech Stack
 

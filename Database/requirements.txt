@@ -1,6 +1,7 @@
 psycopg2-binary
 deepface
 tensorflow
+tf-keras
 numpy
 Pillow
 setuptools

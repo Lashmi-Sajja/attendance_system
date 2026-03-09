@@ -107,7 +107,7 @@ This document provides a detailed overview of all the API endpoints available in
 All attendance endpoints (except `verify-faculty` initiation and `login-with-face`) require authentication via a JWT token.
 
 ### `POST /api/attendance/verify-faculty`
-*   **Description**: Initiated by a logged-in student to verify the presence of the assigned faculty member for their current class session.
+*   **Description**: Initiated by a logged-in student (already authenticated via JWT) to verify the presence of the assigned faculty member for their current class session. Upon successful verification, the student's attendance is automatically marked since the student's identity is already confirmed through their login token.
 *   **Authentication**: Required (JWT Token, must be a 'student' role)
 *   **Request Body**: `FaceVerificationRequest` schema
     ```json
@@ -120,45 +120,20 @@ All attendance endpoints (except `verify-faculty` initiation and `login-with-fac
     }
     ```
 *   **Responses**:
-    *   `200 OK`: Faculty successfully verified.
+    *   `200 OK`: Faculty successfully verified and attendance marked.
         ```json
         {
-          "message": "Faculty verified successfully! Proceed to self-scan."
+          "message": "Faculty verified and attendance marked successfully!",
+          "attendance_record": {
+            "student_id": "uuid",
+            "timetable_id": "uuid",
+            "attendance_date": "2026-01-26",
+            "status": "present"
+          }
         }
         ```
     *   `400 Bad Request`: If `live_embedding` is invalid.
     *   `401 Unauthorized`: If the faculty's face is not recognized or does not match the assigned faculty for the class.
-    *   `403 Forbidden`: If the authenticated user is not a student.
-    *   `404 Not Found`: If no active class is found for the student at the current time.
-    *   `422 Unprocessable Entity`: If the request body is invalid.
-
-### `POST /api/attendance/verify-student`
-*   **Description**: Follows a successful faculty verification. Allows a logged-in student to self-scan their face to verify their identity and mark their attendance for the current class session.
-*   **Authentication**: Required (JWT Token, must be a 'student' role)
-*   **Request Body**: `FaceVerificationRequest` schema
-    ```json
-    {
-      "live_embedding": [
-        0.1,
-        0.2,
-        ... (128 float values)
-      ]
-    }
-    ```
-*   **Responses**:
-    *   `201 Created`: Returns the newly created attendance record.
-        ```json
-        {
-          "student_id": "uuid",
-          "timetable_id": "uuid",
-          "attendance_date": "2026-01-26",
-          "status": "present",
-          "id": 0,
-          "created_at": "2026-01-26T15:00:00.000Z"
-        }
-        ```
-    *   `400 Bad Request`: If `live_embedding` is invalid.
-    *   `401 Unauthorized`: If the student's identity cannot be verified.
     *   `403 Forbidden`: If the authenticated user is not a student.
     *   `404 Not Found`: If no active class is found for the student at the current time.
     *   `409 Conflict`: If attendance has already been marked for the current session.

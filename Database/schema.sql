@@ -57,6 +57,9 @@ CREATE TABLE attendance (
     attendance_id SERIAL PRIMARY KEY,
     roll_no VARCHAR(20) NOT NULL REFERENCES students(roll_no),
     session_id INTEGER NOT NULL REFERENCES active_sessions(session_id),
+    marked_by INTEGER NOT NULL REFERENCES faculty(faculty_id),
+    status VARCHAR(20) NOT NULL DEFAULT 'present',
+    verification_method VARCHAR(20) NOT NULL DEFAULT 'face_recognition',
     marked_at TIMESTAMP NOT NULL DEFAULT NOW(),
     CONSTRAINT unique_attendance UNIQUE (roll_no, session_id)
 );

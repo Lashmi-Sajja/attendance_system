@@ -86,10 +86,10 @@ Response: {
 - Show faculty name and class details
 
 ### Attendance Flow
-1. Check for active session
-2. If active → scan faculty face (verify against session's faculty)
-3. Scan student face
-4. Mark attendance with session_id
+1. Student logs in with face scan
+2. Check for active session
+3. If active → scan faculty face (verify against session's faculty)
+4. Attendance is automatically marked upon successful faculty verification
 
 ## Validation Rules
 

@@ -63,18 +63,17 @@ alembic upgrade head
   - Enable/disable attendance button based on session
 
 ### Step 3.3: Update Attendance Flow
-- [ ] `frontend/mark_attendance_student_scan.html`
+- [ ] `frontend/mark_attendance_faculty_scan.html`
   - Fetch active session before starting
   - Pass session_id to verify-faculty API
-  - Pass session_id to verify-student API
+  - Automatically mark attendance after successful faculty verification (no student self-scan)
 
 ### Step 3.4: Update JavaScript
 - [ ] `frontend/static/script.js`
   - Add `fetchActiveSession()` function
   - Add `startSession()` function (faculty)
   - Add `endSession()` function (faculty)
-  - Update `verifyFaculty()` to include session_id
-  - Update `verifyStudent()` to include session_id
+  - Update `verifyFacultyAndMarkAttendance()` to include session_id and mark attendance automatically
 
 ## Phase 4: Testing
 
@@ -136,7 +135,7 @@ backend/
 frontend/
 ├── faculty_dashboard.html (MODIFY)
 ├── student_dashboard.html (MODIFY)
-├── mark_attendance_student_scan.html (MODIFY)
+├── mark_attendance_faculty_scan.html (MODIFY)
 └── static/
     └── script.js (MODIFY)
 ```

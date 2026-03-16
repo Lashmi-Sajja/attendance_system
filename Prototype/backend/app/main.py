@@ -1,7 +1,7 @@
 # app/main.py
 from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.endpoints import auth, admin, attendance, session
+from app.api.endpoints import auth, admin, attendance, session, sections
 from app.schemas.user import User as UserSchema
 from app.core.security import get_current_user
 from app.config import FRONTEND_URL
@@ -35,6 +35,7 @@ app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
 app.include_router(admin.router, prefix="/api/admin", tags=["admin"])
 app.include_router(attendance.router, prefix="/api/attendance", tags=["attendance"])
 app.include_router(session.router, prefix="/api/session", tags=["session"])
+app.include_router(sections.router, prefix="/api/sections", tags=["sections"])
 
 @app.get("/")
 def read_root():

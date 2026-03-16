@@ -1,5 +1,6 @@
 from typing import List
 from sqlalchemy.orm import Session
+from sqlalchemy import text
 from datetime import date, datetime
 import uuid
 import os
@@ -37,6 +38,20 @@ def verify_student_identity_and_mark_attendance(
 
     # Validate the session and get its details
     session = session_service.validate_session_active(db, session_id)
+    student_section = db.execute(
+        text(
+            """
+            SELECT section_id
+            FROM student_profiles
+            WHERE user_id = :student_id
+            """
+        ),
+        {"student_id": student_id},
+    ).fetchone()
+    if not student_section:
+        raise ValueError("Student profile not found.")
+    if session.section_id and student_section.section_id != session.section_id:
+        raise ValueError("This session is not for the student's section.")
     
     today = date.today()
     # Use the period hour from the session, not the current time
@@ -79,4 +94,3 @@ def get_all_attendance_for_date(db: Session, attendance_date: date) -> List[Atte
     return db.query(AttendanceRecord).filter(
         AttendanceRecord.attendance_date == attendance_date
     ).order_by(AttendanceRecord.period_hour, AttendanceRecord.created_at).all()
-

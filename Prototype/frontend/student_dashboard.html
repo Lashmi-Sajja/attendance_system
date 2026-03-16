@@ -12,6 +12,11 @@
     <div class="container">
         <h1>Student Dashboard</h1>
         
+        <!-- Student Section Info -->
+        <div id="studentSectionInfo" style="background: #e7f3ff; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
+            <p><strong>Your Section:</strong> <span id="studentSection">Loading...</span></p>
+        </div>
+        
         <!-- Active Session Display -->
         <div id="activeSessionInfo" style="background: #d4edda; padding: 15px; border-radius: 5px; margin-bottom: 20px; display: none;">
             <h3>Active Session</h3>
@@ -33,6 +38,24 @@
     
     <script src="static/script.js"></script>
     <script>
+        async function loadMySection() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/sections/my-section`, {
+                    headers: { 'Authorization': `Bearer ${getAccessToken()}` }
+                });
+                
+                if (response.ok) {
+                    const section = await response.json();
+                    document.getElementById('studentSection').textContent = `${section.section_name} (${section.department_name})`;
+                } else {
+                    document.getElementById('studentSection').textContent = 'Not assigned to any section';
+                }
+            } catch (error) {
+                console.error('Error loading section:', error);
+                document.getElementById('studentSection').textContent = 'Error loading section';
+            }
+        }
+        
         async function checkActiveSession() {
             try {
                 const response = await fetch(`${API_BASE_URL}/api/session/active-session`, {
@@ -65,7 +88,10 @@
             }
         }
         
-        window.onload = checkActiveSession;
+        window.onload = () => {
+            loadMySection();
+            checkActiveSession();
+        };
     </script>
 </body>
 </html>

@@ -24,7 +24,9 @@
         <!-- Start Session Form -->
         <div id="startSessionForm" style="background: #f8f9fa; padding: 15px; border-radius: 5px; margin-bottom: 20px;">
             <h3>Start New Session</h3>
-            <input type="text" id="className" placeholder="Class Name (e.g., Software Engineering)" style="width: 100%; padding: 10px; margin-bottom: 10px;">
+            <select id="sectionSelect" style="width: 100%; padding: 10px; margin-bottom: 10px;">
+                <option value="">Select Section</option>
+            </select>
             <select id="periodHour" style="width: 100%; padding: 10px; margin-bottom: 10px;">
                 <option value="">Select Period</option>
                 <option value="9">9:00-10:00</option>
@@ -48,6 +50,27 @@
     <script>
         let currentSessionId = null;
         
+        async function loadSections() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/sections/sections`, {
+                    headers: { 'Authorization': `Bearer ${getAccessToken()}` }
+                });
+                
+                if (response.ok) {
+                    const sections = await response.json();
+                    const select = document.getElementById('sectionSelect');
+                    sections.forEach(section => {
+                        const option = document.createElement('option');
+                        option.value = section.section_name;
+                        option.textContent = `${section.section_name} (${section.department_name})`;
+                        select.appendChild(option);
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading sections:', error);
+            }
+        }
+        
         async function checkActiveSession() {
             try {
                 const response = await fetch(`${API_BASE_URL}/api/session/active-session`, {
@@ -64,23 +87,21 @@
                     document.getElementById('activeSessionDisplay').style.display = 'block';
                     document.getElementById('startSessionForm').style.display = 'none';
                 } else {
-                    // This handles the case where the API returns a 404 Not Found
                     document.getElementById('activeSessionDisplay').style.display = 'none';
                     document.getElementById('startSessionForm').style.display = 'block';
                 }
             } catch (error) {
-                // No active session
                 document.getElementById('activeSessionDisplay').style.display = 'none';
                 document.getElementById('startSessionForm').style.display = 'block';
             }
         }
         
         async function startSession() {
-            const className = document.getElementById('className').value;
+            const className = document.getElementById('sectionSelect').value;
             const periodHour = parseInt(document.getElementById('periodHour').value);
             
             if (!className || !periodHour) {
-                alert('Please fill all fields');
+                alert('Please select section and period');
                 return;
             }
             
@@ -132,8 +153,11 @@
             }
         }
         
-        // Check for active session on load
-        window.onload = checkActiveSession;
+        // Load sections and check for active session on load
+        window.onload = () => {
+            loadSections();
+            checkActiveSession();
+        };
     </script>
 </body>
 </html>

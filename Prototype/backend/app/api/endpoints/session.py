@@ -30,7 +30,7 @@ def start_session(
         session_id=new_session.id,
         faculty_id=new_session.faculty_id,
         faculty_name=faculty.full_name,
-        class_name=new_session.class_name,
+        class_name=session_service.get_session_label(db, new_session),
         period_hour=new_session.period_hour,
         session_date=new_session.session_date,
         started_at=new_session.started_at,
@@ -58,7 +58,11 @@ def get_active_session(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    session = session_service.get_active_session(db)
+    session = session_service.get_active_session(
+        db,
+        user_id=current_user.id,
+        user_role=current_user.role,
+    )
     
     if not session:
         raise HTTPException(status_code=404, detail="No active session found")
@@ -70,7 +74,7 @@ def get_active_session(
         session_id=session.id,
         faculty_id=session.faculty_id,
         faculty_name=faculty.full_name,
-        class_name=session.class_name,
+        class_name=session_service.get_session_label(db, session),
         period_hour=session.period_hour,
         session_date=session.session_date,
         started_at=session.started_at,

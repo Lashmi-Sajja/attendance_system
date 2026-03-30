@@ -17,6 +17,11 @@
             <video id="video" autoplay></video>
             <canvas id="canvas" style="display: none;"></canvas>
         </div>
+        <div class="zoom-controls">
+            <button id="zoom-out-button">-</button>
+            <input type="range" id="zoom-slider" min="1" max="10" step="0.1" value="1">
+            <button id="zoom-in-button">+</button>
+        </div>
         <button id="scan-student-button">Mark My Attendance</button>
         <button id="switch-camera-button">Switch Camera</button>
         <p id="message"></p>
@@ -27,6 +32,7 @@
         document.addEventListener('DOMContentLoaded', async () => {
             await loadFaceApiModels();
             startCamera('user'); // Default to front camera for student scan
+            initZoomControls();
         });
 
         document.getElementById('switch-camera-button').addEventListener('click', switchCamera);

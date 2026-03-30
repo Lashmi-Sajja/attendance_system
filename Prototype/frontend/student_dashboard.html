@@ -28,10 +28,22 @@
             <a href="mark_attendance_faculty_scan.html" id="markAttendanceBtn" class="button">Mark Attendance</a>
             <a href="view_attendance_student.html" class="button">View Attendance</a>
         </div>
-        <a href="login.html" class="logout-button">Logout</a>
+        <a href="login.html" class="logout-button" onclick="handleLogout(event)">Logout</a>
     </div>
     
     <script src="static/script.js"></script>
+    <script>
+        function handleLogout(event) {
+            event.preventDefault();
+            if (typeof clearAutoLogoutTimers === 'function') {
+                clearAutoLogoutTimers();
+            }
+            localStorage.removeItem('access_token');
+            localStorage.removeItem('user_type');
+            localStorage.removeItem('server_ip');
+            window.location.href = 'login.html';
+        }
+    </script>
     <script>
         async function checkActiveSession() {
             try {

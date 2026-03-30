@@ -7,6 +7,65 @@ console.log("script.js loaded.");
 // Set the base URL for your deployed backend here.
 const API_BASE_URL = 'https://attendance-system-rs9e.onrender.com'; // For local testing
 const MODEL_URL = './static/models';
+const AUTO_LOGOUT_TIME = 35 * 60 * 1000; // 35 minutes in milliseconds
+const LOGOUT_WARNING_TIME = 30 * 60 * 1000; // 30 minutes - show warning
+
+// ===================================================================================
+// AUTO-LOGOUT FUNCTIONALITY
+// ===================================================================================
+let logoutTimer = null;
+let warningTimer = null;
+
+function startAutoLogoutTimer() {
+    // Clear any existing timers
+    clearAutoLogoutTimers();
+    
+    // Set warning timer (30 minutes)
+    warningTimer = setTimeout(() => {
+        alert('Your session will expire in 5 minutes. Please save your work.');
+    }, LOGOUT_WARNING_TIME);
+    
+    // Set logout timer (35 minutes)
+    logoutTimer = setTimeout(() => {
+        performAutoLogout();
+    }, AUTO_LOGOUT_TIME);
+    
+    console.log('Auto-logout timer started: will logout in 35 minutes');
+}
+
+function clearAutoLogoutTimers() {
+    if (logoutTimer) {
+        clearTimeout(logoutTimer);
+        logoutTimer = null;
+    }
+    if (warningTimer) {
+        clearTimeout(warningTimer);
+        warningTimer = null;
+    }
+}
+
+function performAutoLogout() {
+    console.log('Auto-logout triggered');
+    localStorage.removeItem('access_token');
+    localStorage.removeItem('user_type');
+    localStorage.removeItem('server_ip');
+    alert('Your session has expired for security reasons. Please login again.');
+    window.location.href = 'login.html';
+}
+
+// Reset timer on user activity (optional - keeps session alive with activity)
+function resetAutoLogoutTimer() {
+    if (localStorage.getItem('access_token')) {
+        startAutoLogoutTimer();
+    }
+}
+
+// Start timer when page loads if user is logged in
+window.addEventListener('DOMContentLoaded', () => {
+    if (localStorage.getItem('access_token')) {
+        startAutoLogoutTimer();
+    }
+});
 
 // ===================================================================================
 // FACE-API.JS MODEL LOADING
@@ -29,6 +88,8 @@ async function loadFaceApiModels() {
 // ===================================================================================
 let currentStream; // To store the current camera stream
 let cameraFacingMode = 'user'; // 'user' for front camera, 'environment' for rear camera
+let currentZoom = 1; // Current zoom level
+let zoomCapabilities = null; // Store zoom capabilities of current camera
 
 // Function to stop the current camera stream
 function stopCamera() {
@@ -93,6 +154,23 @@ async function startCamera(facingMode = 'user') {
         const stream = await navigator.mediaDevices.getUserMedia(constraints);
         currentStream = stream;
         video.srcObject = stream;
+        
+        // Check zoom capabilities
+        const videoTrack = stream.getVideoTracks()[0];
+        const capabilities = videoTrack.getCapabilities();
+        if (capabilities.zoom) {
+            zoomCapabilities = {
+                min: capabilities.zoom.min,
+                max: capabilities.zoom.max,
+                step: capabilities.zoom.step || 0.1
+            };
+            console.log('Zoom supported:', zoomCapabilities);
+            updateZoomUI();
+        } else {
+            zoomCapabilities = null;
+            console.log('Zoom not supported on this device');
+        }
+        
         console.log(`Camera started with facing mode: ${facingMode}`);
     } catch (err) {
         console.error("Error accessing the camera: ", err);
@@ -104,7 +182,78 @@ async function startCamera(facingMode = 'user') {
 function switchCamera() {
     stopCamera();
     cameraFacingMode = (cameraFacingMode === 'user' ? 'environment' : 'user');
+    currentZoom = 1; // Reset zoom when switching cameras
     startCamera(cameraFacingMode);
+}
+
+// ===================================================================================
+// ZOOM CONTROLS
+// ===================================================================================
+function updateZoomUI() {
+    const slider = document.getElementById('zoom-slider');
+    const zoomInBtn = document.getElementById('zoom-in-button');
+    const zoomOutBtn = document.getElementById('zoom-out-button');
+    
+    if (!slider) return;
+    
+    if (zoomCapabilities) {
+        slider.min = zoomCapabilities.min;
+        slider.max = zoomCapabilities.max;
+        slider.step = zoomCapabilities.step;
+        slider.value = currentZoom;
+        slider.disabled = false;
+        if (zoomInBtn) zoomInBtn.disabled = false;
+        if (zoomOutBtn) zoomOutBtn.disabled = false;
+    } else {
+        slider.disabled = true;
+        if (zoomInBtn) zoomInBtn.disabled = true;
+        if (zoomOutBtn) zoomOutBtn.disabled = true;
+    }
+}
+
+async function applyZoom(zoomLevel) {
+    if (!currentStream || !zoomCapabilities) return;
+    
+    const videoTrack = currentStream.getVideoTracks()[0];
+    const constraints = { advanced: [{ zoom: zoomLevel }] };
+    
+    try {
+        await videoTrack.applyConstraints(constraints);
+        currentZoom = zoomLevel;
+        console.log('Zoom applied:', zoomLevel);
+    } catch (err) {
+        console.error('Error applying zoom:', err);
+    }
+}
+
+function initZoomControls() {
+    const slider = document.getElementById('zoom-slider');
+    const zoomInBtn = document.getElementById('zoom-in-button');
+    const zoomOutBtn = document.getElementById('zoom-out-button');
+    
+    if (slider) {
+        slider.addEventListener('input', (e) => {
+            applyZoom(parseFloat(e.target.value));
+        });
+    }
+    
+    if (zoomInBtn) {
+        zoomInBtn.addEventListener('click', () => {
+            if (!zoomCapabilities) return;
+            const newZoom = Math.min(currentZoom + 0.5, zoomCapabilities.max);
+            slider.value = newZoom;
+            applyZoom(newZoom);
+        });
+    }
+    
+    if (zoomOutBtn) {
+        zoomOutBtn.addEventListener('click', () => {
+            if (!zoomCapabilities) return;
+            const newZoom = Math.max(currentZoom - 0.5, zoomCapabilities.min);
+            slider.value = newZoom;
+            applyZoom(newZoom);
+        });
+    }
 }
 
 // ===================================================================================
@@ -209,6 +358,10 @@ async function loginUser() {
             localStorage.setItem('access_token', data.access_token);
             localStorage.setItem('user_type', data.user_type); // Store user role
             localStorage.setItem('server_ip', API_BASE_URL); // Ensure server_ip is set
+            
+            // Start auto-logout timer after successful login
+            startAutoLogoutTimer();
+            
             const userType = data.user_type; 
             const username = data.username;
             if (messageElement) messageElement.innerText = `Welcome ${username}! Login successful.`;

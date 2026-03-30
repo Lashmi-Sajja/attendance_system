@@ -10,33 +10,24 @@ def mark_attendance(db: Session, roll_no: str, session_id: int) -> dict:
     Mark attendance for a student in a session
     Returns: attendance record
     """
-    # Check if already marked
-    check_query = text("""
-        SELECT attendance_id
-        FROM attendance
-        WHERE roll_no = :roll_no AND session_id = :session_id
-    """)
-    
-    existing = db.execute(check_query, {
-        "roll_no": roll_no,
-        "session_id": session_id
-    }).fetchone()
-    
-    if existing:
-        raise ValueError("Attendance already marked for this session")
-    
-    # Mark attendance
+    # Atomic insert — ON CONFLICT (roll_no, session_id) eliminates the TOCTOU
+    # race between the old SELECT check and INSERT.
     insert_query = text("""
         INSERT INTO attendance (roll_no, session_id, marked_at)
         VALUES (:roll_no, :session_id, NOW())
+        ON CONFLICT (roll_no, session_id) DO NOTHING
         RETURNING attendance_id, marked_at
     """)
-    
+
     result = db.execute(insert_query, {
         "roll_no": roll_no,
         "session_id": session_id
     }).fetchone()
-    
+
+    if result is None:
+        db.rollback()
+        raise ValueError("Attendance already marked for this session")
+
     db.commit()
     
     return {

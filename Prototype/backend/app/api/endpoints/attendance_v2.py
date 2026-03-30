@@ -36,13 +36,21 @@ async def mark_attendance(
     
     # Verify faculty face matches session faculty
     session_faculty_id = session_service_new.get_session_faculty(db, request_data.session_id)
-    
+
     if not session_faculty_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Session not found"
         )
-    
+
+    # Verify student belongs to the session's class
+    session_class_id = session_service_new.get_session_class_id(db, request_data.session_id)
+    if int(current_user.get("class_id")) != session_class_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not enrolled in the class for this session"
+        )
+
     # Verify faculty face
     is_verified = faculty_service.verify_faculty_face(
         db,

@@ -7,8 +7,8 @@ console.log("script.js loaded.");
 // Set the base URL for your deployed backend here.
 const API_BASE_URL = 'https://attendance-system-rs9e.onrender.com'; // For local testing
 const MODEL_URL = './static/models';
-const AUTO_LOGOUT_TIME = 35 * 60 * 1000; // 35 minutes in milliseconds
-const LOGOUT_WARNING_TIME = 30 * 60 * 1000; // 30 minutes - show warning
+const AUTO_LOGOUT_TIME = 30 * 60 * 1000; // 30 minutes — matches server JWT expiry
+const LOGOUT_WARNING_TIME = 25 * 60 * 1000; // 25 minutes - show warning
 
 // ===================================================================================
 // AUTO-LOGOUT FUNCTIONALITY
@@ -50,7 +50,7 @@ function performAutoLogout() {
     localStorage.removeItem('user_type');
     localStorage.removeItem('server_ip');
     alert('Your session has expired for security reasons. Please login again.');
-    window.location.href = 'login.html';
+    window.location.href = 'login_v2.html';
 }
 
 // Reset timer on user activity (optional - keeps session alive with activity)

@@ -1,18 +1,17 @@
 // sw.js (Service Worker)
-const CACHE_NAME = 'attendance-system-cache-v3';
+const CACHE_NAME = 'attendance-system-cache-v4';
 const urlsToCache = [
   '/',
-  '/index.html',
-  '/login.html',
-  '/student_dashboard.html',
-  '/faculty_dashboard.html',
-  '/mark_attendance_faculty_scan.html',
-  '/mark_attendance_student_scan.html',
-  '/manual_attendance.html',
-  '/view_attendance_student.html',
-  '/view_attendance_faculty.html',
+  '/index_v2.html',
+  '/login_v2.html',
+  '/student_dashboard_v2.html',
+  '/faculty_dashboard_v2.html',
+  '/mark_attendance_v2.html',
+  '/view_attendance_student_v2.html',
+  '/view_session_attendance_v2.html',
   '/static/style.css',
   '/static/script.js',
+  '/static/api-v2.js',
   '/static/icons/icon-192x192.png',
   '/static/icons/icon-512x512.png'
 ];

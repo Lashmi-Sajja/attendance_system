@@ -19,7 +19,7 @@
             <a href="view_attendance_student_v2.html" class="button">View My Attendance</a>
         </div>
         
-        <a href="login.html" class="logout-button" onclick="handleLogout(event)">Logout</a>
+        <a href="login_v2.html" class="logout-button" onclick="handleLogout(event)">Logout</a>
     </div>
     
     <script src="static/script.js"></script>
@@ -31,7 +31,7 @@
                 clearAutoLogoutTimers();
             }
             localStorage.clear();
-            window.location.href = 'login.html';
+            window.location.href = 'login_v2.html';
         }
         
         async function loadDashboard() {

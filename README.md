@@ -11,18 +11,20 @@ You can access the live prototype [here](https://attendance-system-wingsai-proto
 The system is built around a session-based attendance model controlled by faculty members to ensure students are present in the class at the correct time.
 
 1.  **Start Session**: A faculty member logs in and starts an "attendance session" for a specific class and period.
-2.  **Student View**: Students can see the active session on their dashboard. The "Mark Attendance" button is only enabled when a session is active.
-3.  **Faculty Verification**: To mark attendance, a student first scans the face of the faculty member who started the session. This verifies the student is in the correct location.
-4.  **Student Verification**: After the faculty is verified, the student is prompted to scan their own face to confirm their identity.
-5.  **Attendance Marked**: Upon successful completion of both scans, the student is marked as "Present" for that session.
-6.  **End Session**: The faculty member can end the session at any time, which prevents further attendance marking.
+2.  **Student Login**: Students log in using facial recognition (passwordless authentication).
+3.  **Select Active Session**: Students view and select from available active sessions on their dashboard.
+4.  **Faculty Verification**: To mark attendance, the student scans the face of the faculty member who started the session. This single scan verifies the student is in the correct location and marks them present.
+5.  **Attendance Marked**: Upon successful faculty scan, the student is marked as "Present" for that session.
+6.  **Auto-Logout**: Students are automatically logged out after 30-40 minutes to prevent proxy attendance.
+7.  **End Session**: The faculty member can end the session at any time, which prevents further attendance marking.
 
 ## Features
 
 -   **Cross-Platform PWA**: Works on any modern browser and can be "installed" on a mobile device or desktop for an app-like experience.
 -   **Client-Side Facial Recognition**: For enhanced privacy and performance, facial recognition processing and embedding generation happen entirely on the user's device using `face-api.js`. Raw image data is never sent to the server.
 -   **Session-Based Control**: Faculty have full control over when attendance can be taken.
--   **Two-Step Verification**: Ensures both student presence (via faculty scan) and identity (via self-scan).
+-   **Single-Step Verification**: Ensures student presence in the correct location via faculty face scan.
+-   **Auto-Logout Security**: Students are automatically logged out after 30-40 minutes to prevent proxy attendance.
 -   **Role-Based Dashboards**: Separate, tailored views for Students and Faculty.
 
 ## Technology Stack
@@ -82,24 +84,26 @@ sequenceDiagram
     Faculty->>Backend: Start Session
     Backend-->>Faculty: Session Started
 
-    Student->>Frontend: View Dashboard
-    Frontend->>Backend: Get Active Session
-    Backend-->>Frontend: Active Session Details
-    Frontend-->>Student: Display Active Session
+    Student->>Frontend: Login with Face
+    Frontend->>Backend: Verify Student Face
+    Backend-->>Frontend: Student Authenticated
+    Frontend-->>Student: Show Dashboard
 
-    Student->>Frontend: Click "Mark Attendance"
+    Student->>Frontend: View Active Sessions
+    Frontend->>Backend: Get Active Sessions
+    Backend-->>Frontend: Active Session List
+    Frontend-->>Student: Display Active Sessions
+
+    Student->>Frontend: Select Session & Click "Mark Attendance"
     Frontend->>Student: Prompt for Faculty Scan
     Student->>Faculty: Scan Faculty's Face
     Faculty-->>Frontend: Capture Faculty Face Embedding
 
-    Frontend->>Backend: Verify Faculty
-    Backend-->>Frontend: Faculty Verified
-
-    Frontend->>Student: Prompt for Student Scan
-    Student->>Frontend: Capture Student Face Embedding
-
-    Frontend->>Backend: Mark Attendance
+    Frontend->>Backend: Verify Faculty & Mark Attendance
     Backend-->>Frontend: Attendance Marked Successfully
+    Frontend-->>Student: Confirmation
+
+    Note over Student,Frontend: Auto-logout after 30-40 minutes
 
     Faculty->>Backend: End Session
     Backend-->>Faculty: Session Ended

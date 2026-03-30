@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from pydantic import BaseModel
@@ -10,6 +10,7 @@ from app.core.security import get_current_user
 from app.models.user import User as DBUser
 from app.schemas.user import User as UserSchema
 from app.services import user_service, attendance_service, session_service
+from app.middleware.rate_limiter import rate_limiter
 
 router = APIRouter()
 
@@ -19,10 +20,13 @@ class FaceVerificationRequest(BaseModel):
 
 @router.post("/verify-faculty", status_code=status.HTTP_200_OK)
 async def verify_faculty(
+    request: Request,
     request_body: FaceVerificationRequest,
     current_user: UserSchema = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    # Rate limit: 20 attendance attempts per minute
+    await rate_limiter.check_rate_limit(request, max_requests=20)
     if current_user.role != "student":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -78,10 +82,14 @@ async def verify_faculty(
 
 @router.post("/verify-student", status_code=status.HTTP_201_CREATED)
 async def verify_student(
+    request: Request,
     request_body: FaceVerificationRequest,
     current_user: UserSchema = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
+    # Rate limit: 20 attendance attempts per minute
+    await rate_limiter.check_rate_limit(request, max_requests=20)
+    
     if current_user.role != "student":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

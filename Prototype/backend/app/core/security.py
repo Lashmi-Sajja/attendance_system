@@ -39,6 +39,10 @@ def verify_token(token: str, credentials_exception):
         raise credentials_exception
 
 async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+    """
+    Get current user from JWT token
+    Returns dict with user info (works with both old and new schema)
+    """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -46,10 +50,10 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = De
     )
     payload = verify_token(token, credentials_exception)
     user_id = payload.get("sub")
-    if user_id is None:
+    role = payload.get("role")
+    
+    if user_id is None or role is None:
         raise credentials_exception
     
-    user = db.query(DBUser).filter(DBUser.id == user_id).first()
-    if user is None:
-        raise credentials_exception
-    return user
+    # Return payload as dict (contains all needed info)
+    return payload

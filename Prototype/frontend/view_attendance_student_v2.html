@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Attendance</title>
+    <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>My Attendance Records</h1>
+        
+        <div id="attendanceList"></div>
+        
+        <a href="student_dashboard_v2.html" class="button">Back to Dashboard</a>
+    </div>
+    
+    <script src="static/api-v2.js"></script>
+    <script>
+        async function loadAttendance() {
+            try {
+                const data = await getStudentAttendanceV2();
+                const attendanceList = document.getElementById('attendanceList');
+                
+                if (!data.records || data.records.length === 0) {
+                    attendanceList.innerHTML = '<p>No attendance records found.</p>';
+                    return;
+                }
+                
+                attendanceList.innerHTML = `
+                    <p><strong>Total Records: ${data.total_records}</strong></p>
+                    ${data.records.map(record => `
+                        <div class="attendance-record">
+                            <h3>${record.subject_name}</h3>
+                            <p>Date: ${new Date(record.session_date).toLocaleDateString()}</p>
+                            <p>Time: ${new Date(record.marked_at).toLocaleTimeString()}</p>
+                            <p>Class: ${record.department} ${record.year}${record.section}</p>
+                        </div>
+                    `).join('')}
+                `;
+            } catch (error) {
+                console.error('Error loading attendance:', error);
+                document.getElementById('attendanceList').innerHTML = 
+                    '<p class="error">Failed to load attendance records.</p>';
+            }
+        }
+        
+        window.addEventListener('DOMContentLoaded', loadAttendance);
+    </script>
+    
+    <style>
+        .attendance-record {
+            background: #f5f5f5;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border-left: 4px solid #4CAF50;
+        }
+        .attendance-record h3 {
+            margin: 0 0 10px 0;
+        }
+        .attendance-record p {
+            margin: 5px 0;
+            color: #666;
+        }
+    </style>
+</body>
+</html>

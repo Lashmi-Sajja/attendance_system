@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Session Attendance</title>
+    <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Session Attendance</h1>
+        
+        <div id="attendanceList"></div>
+        
+        <a href="faculty_dashboard_v2.html" class="button">Back to Dashboard</a>
+    </div>
+    
+    <script src="static/api-v2.js"></script>
+    <script>
+        async function loadAttendance() {
+            const params = new URLSearchParams(window.location.search);
+            const sessionId = params.get('session_id');
+            
+            if (!sessionId) {
+                document.getElementById('attendanceList').innerHTML = 
+                    '<p class="error">No session ID provided.</p>';
+                return;
+            }
+            
+            try {
+                const data = await getSessionAttendanceV2(sessionId);
+                const attendanceList = document.getElementById('attendanceList');
+                
+                attendanceList.innerHTML = `
+                    <h2>Total Present: ${data.total_present}</h2>
+                    ${data.records.length === 0 ? '<p>No students marked present yet.</p>' : ''}
+                    ${data.records.map(record => `
+                        <div class="attendance-record">
+                            <h3>${record.roll_no}</h3>
+                            <p>Class: ${record.department} ${record.year}${record.section}</p>
+                            <p>Marked at: ${new Date(record.marked_at).toLocaleTimeString()}</p>
+                        </div>
+                    `).join('')}
+                `;
+            } catch (error) {
+                console.error('Error loading attendance:', error);
+                document.getElementById('attendanceList').innerHTML = 
+                    '<p class="error">Failed to load attendance records.</p>';
+            }
+        }
+        
+        window.addEventListener('DOMContentLoaded', loadAttendance);
+        
+        // Auto-refresh every 10 seconds
+        setInterval(loadAttendance, 10000);
+    </script>
+    
+    <style>
+        .attendance-record {
+            background: #f5f5f5;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border-left: 4px solid #2196F3;
+        }
+        .attendance-record h3 {
+            margin: 0 0 10px 0;
+        }
+        .attendance-record p {
+            margin: 5px 0;
+            color: #666;
+        }
+    </style>
+</body>
+</html>

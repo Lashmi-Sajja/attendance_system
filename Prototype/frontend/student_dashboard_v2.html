@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard V2</title>
+    <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Student Dashboard</h1>
+        <p id="welcome">Welcome, <span id="studentName">Student</span>!</p>
+        <p id="studentInfo"></p>
+        
+        <h2>Active Sessions</h2>
+        <div id="sessionsList"></div>
+        
+        <div class="options">
+            <a href="view_attendance_student_v2.html" class="button">View My Attendance</a>
+        </div>
+        
+        <a href="login.html" class="logout-button" onclick="handleLogout(event)">Logout</a>
+    </div>
+    
+    <script src="static/script.js"></script>
+    <script src="static/api-v2.js"></script>
+    <script>
+        function handleLogout(event) {
+            event.preventDefault();
+            if (typeof clearAutoLogoutTimers === 'function') {
+                clearAutoLogoutTimers();
+            }
+            localStorage.clear();
+            window.location.href = 'login.html';
+        }
+        
+        async function loadDashboard() {
+            const userInfo = JSON.parse(localStorage.getItem('user_info') || '{}');
+            const userId = localStorage.getItem('user_id');
+            
+            document.getElementById('studentName').textContent = userId || 'Student';
+            
+            if (userInfo.department) {
+                document.getElementById('studentInfo').textContent = 
+                    `${userInfo.department} - Year ${userInfo.year}, Section ${userInfo.section}`;
+            }
+            
+            await loadActiveSessions();
+        }
+        
+        async function loadActiveSessions() {
+            try {
+                const data = await getActiveSessionsV2();
+                const sessionsList = document.getElementById('sessionsList');
+                
+                if (!data.sessions || data.sessions.length === 0) {
+                    sessionsList.innerHTML = '<p>No active sessions available.</p>';
+                    return;
+                }
+                
+                sessionsList.innerHTML = data.sessions.map(session => `
+                    <div class="session-card">
+                        <h3>${session.subject_name}</h3>
+                        <p>Class: ${session.department} ${session.year}${session.section}</p>
+                        <p>Started: ${new Date(session.started_at).toLocaleTimeString()}</p>
+                        <button onclick="markAttendance(${session.session_id})" class="button">
+                            Mark Attendance
+                        </button>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading sessions:', error);
+                document.getElementById('sessionsList').innerHTML = 
+                    '<p class="error">Failed to load sessions. Please refresh.</p>';
+            }
+        }
+        
+        function markAttendance(sessionId) {
+            localStorage.setItem('selected_session_id', sessionId);
+            window.location.href = 'mark_attendance_v2.html';
+        }
+        
+        // Load dashboard on page load
+        window.addEventListener('DOMContentLoaded', loadDashboard);
+        
+        // Refresh sessions every 30 seconds
+        setInterval(loadActiveSessions, 30000);
+    </script>
+    
+    <style>
+        .session-card {
+            background: #f5f5f5;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border-left: 4px solid #4CAF50;
+        }
+        .session-card h3 {
+            margin: 0 0 10px 0;
+            color: #333;
+        }
+        .session-card p {
+            margin: 5px 0;
+            color: #666;
+        }
+        .error {
+            color: #f44336;
+            padding: 10px;
+            background: #ffebee;
+            border-radius: 4px;
+        }
+    </style>
+</body>
+</html>

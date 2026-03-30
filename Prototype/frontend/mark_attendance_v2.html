@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mark Attendance</title>
+    <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Mark Attendance</h1>
+        <p>Scan faculty face to mark your attendance</p>
+        
+        <div id="camera-container">
+            <video id="video" autoplay playsinline></video>
+            <canvas id="canvas" style="display:none;"></canvas>
+        </div>
+        
+        <div id="controls">
+            <button onclick="captureAndVerify()" class="button">Capture Faculty Face</button>
+            <button onclick="goBack()" class="button">Cancel</button>
+        </div>
+        
+        <p id="message"></p>
+    </div>
+    
+    <script src="static/face-api.min.js"></script>
+    <script src="static/script.js"></script>
+    <script src="static/api-v2.js"></script>
+    <script>
+        let video, canvas, ctx;
+        let sessionId;
+        
+        async function init() {
+            sessionId = localStorage.getItem('selected_session_id');
+            
+            if (!sessionId) {
+                alert('No session selected');
+                window.location.href = 'student_dashboard_v2.html';
+                return;
+            }
+            
+            video = document.getElementById('video');
+            canvas = document.getElementById('canvas');
+            ctx = canvas.getContext('2d');
+            
+            // Load face-api models
+            await loadFaceApiModels();
+            
+            // Start camera
+            await startCamera('environment');
+        }
+        
+        async function captureAndVerify() {
+            const messageEl = document.getElementById('message');
+            messageEl.textContent = 'Detecting face...';
+            
+            try {
+                // Capture frame
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                ctx.drawImage(video, 0, 0);
+                
+                // Detect face and get embedding
+                const detections = await faceapi
+                    .detectSingleFace(canvas, new faceapi.TinyFaceDetectorOptions())
+                    .withFaceLandmarks()
+                    .withFaceDescriptor();
+                
+                if (!detections) {
+                    messageEl.textContent = 'No face detected. Please try again.';
+                    return;
+                }
+                
+                const embedding = Array.from(detections.descriptor);
+                
+                messageEl.textContent = 'Verifying faculty...';
+                
+                // Mark attendance
+                const result = await markAttendanceV2(parseInt(sessionId), embedding);
+                
+                messageEl.textContent = 'Attendance marked successfully!';
+                messageEl.style.color = 'green';
+                
+                setTimeout(() => {
+                    window.location.href = 'student_dashboard_v2.html';
+                }, 2000);
+                
+            } catch (error) {
+                messageEl.textContent = 'Error: ' + error.message;
+                messageEl.style.color = 'red';
+            }
+        }
+        
+        function goBack() {
+            window.location.href = 'student_dashboard_v2.html';
+        }
+        
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+    
+    <style>
+        #camera-container {
+            position: relative;
+            max-width: 640px;
+            margin: 20px auto;
+        }
+        #video {
+            width: 100%;
+            border-radius: 8px;
+        }
+        #controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+        #message {
+            text-align: center;
+            font-weight: bold;
+            min-height: 24px;
+        }
+    </style>
+</body>
+</html>

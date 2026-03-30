@@ -1,0 +1,117 @@
+# app/api/endpoints/attendance_v2.py
+"""Attendance endpoints using new schema"""
+from fastapi import APIRouter, Depends, HTTPException, status, Request
+from sqlalchemy.orm import Session
+from pydantic import BaseModel
+from typing import List, Optional
+from datetime import date
+
+from app.database import get_db
+from app.core.security import get_current_user
+from app.middleware.rate_limiter import rate_limiter
+from app.services import attendance_service_new, session_service_new, faculty_service
+
+router = APIRouter()
+
+class MarkAttendanceRequest(BaseModel):
+    session_id: int
+    faculty_face_embedding: List[float]
+
+@router.post("/mark")
+async def mark_attendance(
+    request: Request,
+    request_data: MarkAttendanceRequest,
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Mark attendance for student (requires faculty face verification)"""
+    # Rate limit
+    await rate_limiter.check_rate_limit(request, max_requests=20)
+    
+    if current_user.get("role") != "student":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only students can mark attendance"
+        )
+    
+    # Verify faculty face matches session faculty
+    session_faculty_id = session_service_new.get_session_faculty(db, request_data.session_id)
+    
+    if not session_faculty_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Session not found"
+        )
+    
+    # Verify faculty face
+    is_verified = faculty_service.verify_faculty_face(
+        db,
+        session_faculty_id,
+        request_data.faculty_face_embedding
+    )
+    
+    if not is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Faculty face verification failed"
+        )
+    
+    # Mark attendance
+    try:
+        roll_no = current_user.get("sub")
+        attendance = attendance_service_new.mark_attendance(db, roll_no, request_data.session_id)
+        
+        return {
+            "message": "Attendance marked successfully",
+            "attendance_id": attendance["attendance_id"],
+            "marked_at": str(attendance["marked_at"])
+        }
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(e)
+        )
+
+@router.get("/session/{session_id}")
+async def get_session_attendance(
+    session_id: int,
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Get attendance for a session (faculty only)"""
+    if current_user.get("role") != "faculty":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only faculty can view session attendance"
+        )
+    
+    records = attendance_service_new.get_session_attendance(db, session_id)
+    
+    return {
+        "session_id": session_id,
+        "total_present": len(records),
+        "records": records
+    }
+
+@router.get("/student")
+async def get_student_attendance(
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Get attendance records for current student"""
+    if current_user.get("role") != "student":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only students can view their attendance"
+        )
+    
+    roll_no = current_user.get("sub")
+    records = attendance_service_new.get_student_attendance(db, roll_no, start_date, end_date)
+    
+    return {
+        "roll_no": roll_no,
+        "total_records": len(records),
+        "records": records
+    }

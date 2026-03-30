@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Faculty Dashboard V2</title>
+    <link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+    <div class="container">
+        <h1>Faculty Dashboard</h1>
+        <p id="welcome">Welcome, Faculty!</p>
+        
+        <h2>My Assignments</h2>
+        <div id="assignmentsList"></div>
+        
+        <h2>Active Session</h2>
+        <div id="activeSession">
+            <p>No active session</p>
+        </div>
+        
+        <a href="login.html" class="logout-button" onclick="handleLogout(event)">Logout</a>
+    </div>
+    
+    <script src="static/script.js"></script>
+    <script src="static/api-v2.js"></script>
+    <script>
+        let currentSessionId = null;
+        
+        function handleLogout(event) {
+            event.preventDefault();
+            if (typeof clearAutoLogoutTimers === 'function') {
+                clearAutoLogoutTimers();
+            }
+            localStorage.clear();
+            window.location.href = 'login.html';
+        }
+        
+        async function loadDashboard() {
+            await loadAssignments();
+            await checkActiveSession();
+        }
+        
+        async function loadAssignments() {
+            try {
+                const data = await getFacultyAssignmentsV2();
+                const assignmentsList = document.getElementById('assignmentsList');
+                
+                if (!data.assignments || data.assignments.length === 0) {
+                    assignmentsList.innerHTML = '<p>No assignments found.</p>';
+                    return;
+                }
+                
+                assignmentsList.innerHTML = data.assignments.map(assignment => `
+                    <div class="assignment-card">
+                        <h3>${assignment.subject_name}</h3>
+                        <p>Class: ${assignment.department} ${assignment.year}${assignment.section}</p>
+                        <p>Total Sessions: ${assignment.total_sessions}</p>
+                        <button onclick="startSession(${assignment.assign_id})" class="button">
+                            Start Session
+                        </button>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading assignments:', error);
+                document.getElementById('assignmentsList').innerHTML = 
+                    '<p class="error">Failed to load assignments.</p>';
+            }
+        }
+        
+        async function checkActiveSession() {
+            try {
+                const data = await getActiveSessionsV2();
+                const activeSession = document.getElementById('activeSession');
+                
+                // Find session started by this faculty
+                const mySession = data.sessions && data.sessions.length > 0 ? data.sessions[0] : null;
+                
+                if (mySession) {
+                    currentSessionId = mySession.session_id;
+                    activeSession.innerHTML = `
+                        <div class="session-active">
+                            <h3>${mySession.subject_name}</h3>
+                            <p>Class: ${mySession.department} ${mySession.year}${mySession.section}</p>
+                            <p>Started: ${new Date(mySession.started_at).toLocaleTimeString()}</p>
+                            <button onclick="viewAttendance()" class="button">View Attendance</button>
+                            <button onclick="endSession()" class="button button-danger">End Session</button>
+                        </div>
+                    `;
+                } else {
+                    currentSessionId = null;
+                    activeSession.innerHTML = '<p>No active session</p>';
+                }
+            } catch (error) {
+                console.error('Error checking session:', error);
+            }
+        }
+        
+        async function startSession(assignId) {
+            try {
+                const result = await startSessionV2(assignId);
+                alert('Session started successfully!');
+                await loadDashboard();
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+        
+        async function endSession() {
+            if (!currentSessionId) return;
+            
+            if (!confirm('Are you sure you want to end this session?')) return;
+            
+            try {
+                await endSessionV2(currentSessionId);
+                alert('Session ended successfully!');
+                await loadDashboard();
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+        
+        function viewAttendance() {
+            if (currentSessionId) {
+                window.location.href = `view_session_attendance_v2.html?session_id=${currentSessionId}`;
+            }
+        }
+        
+        window.addEventListener('DOMContentLoaded', loadDashboard);
+        setInterval(checkActiveSession, 30000);
+    </script>
+    
+    <style>
+        .assignment-card {
+            background: #f5f5f5;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border-left: 4px solid #2196F3;
+        }
+        .assignment-card h3 {
+            margin: 0 0 10px 0;
+        }
+        .session-active {
+            background: #e8f5e9;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #4CAF50;
+        }
+        .button-danger {
+            background: #f44336;
+        }
+        .button-danger:hover {
+            background: #d32f2f;
+        }
+    </style>
+</body>
+</html>

@@ -101,6 +101,7 @@ attendance_system/
 
 **Phase 0 is complete.** All 6 critical bugs identified in the audit have been fixed.
 **Phase 1 is complete.** All V1 code has been deleted. Only V2 remains.
+**Phase 2 (ArcFace migration) is in progress.** Plan approved, `requirements.txt` updated. Blocked on `pip install` (no network in dev environment) — install manually then continue from Step 2.
 
 ### Database Schema (V2 — 7 tables)
 ```
@@ -211,12 +212,34 @@ attendance       (attendance_id PK, roll_no FK, session_id FK, marked_at)
 - Live attendance count on faculty dashboard during active session
 - Admin manual override for attendance
 
-### ArcFace Migration (planned, not yet scheduled)
-The current system uses face-api.js (128-dim embeddings, TensorFlow.js, client-side). A migration to ArcFace is planned. ArcFace produces 512-dim embeddings with significantly higher accuracy. This will require:
-- Client-side model swap (or server-side inference)
-- Schema migration: `face_embedding vector(128)` → `vector(512)` on both `students` and `faculty`
-- Re-enrollment of all users (existing embeddings are incompatible)
-- Updated similarity threshold tuning
+### Phase 2 — ArcFace Migration (IN PROGRESS)
+
+**Architecture shift:** Browser now captures a raw JPEG frame and sends it to the backend. Backend runs InsightFace buffalo_l server-side, extracts 512-dim embedding, discards the image immediately. No photo is stored at any point.
+
+**Approved 12-step plan — current status:**
+
+| Step | Description | Status |
+|------|-------------|--------|
+| 1 | Add `insightface`, `onnxruntime`, `opencv-python-headless`, `python-multipart` to `requirements.txt` | `requirements.txt` updated — **blocked on `pip install` (no network)** |
+| 2 | Create `app/services/face_service.py` — InsightFace singleton + `extract_embedding(image_bytes)` | Not started |
+| 3 | Alembic migration: `vector(128)` → `vector(512)` + rebuild HNSW indexes; update `schema.sql` | Not started |
+| 4 | Update `SIMILARITY_THRESHOLD` → `ARCFACE_SIMILARITY_THRESHOLD = 0.50` in both services | Not started |
+| 5 | Update `auth_v2.py`: accept `UploadFile` image instead of `List[float]` embedding | Not started |
+| 6 | Update `attendance_v2.py`: accept `UploadFile` image + `Form` session_id | Not started |
+| 7 | Update `script.js`: remove `loadFaceApiModels()` + `getFaceEmbedding()`; add `captureFrameAsBlob()` | Not started |
+| 8 | Update `api-v2.js`: send `FormData` instead of JSON for login and attendance | Not started |
+| 9 | Update `login_v2.html` and `mark_attendance_v2.html`: remove face-api.min.js | Not started |
+| 10 | Update ORM models: `Vector(128)` → `Vector(512)` | Not started |
+| 11 | Update `populate_students.py`: replace `face_recognition` with InsightFace buffalo_l | Not started |
+| 12 | Update CLAUDE.md | Not started |
+
+**To resume:** Install packages first, then continue from Step 2:
+```bash
+cd Prototype/backend && source venv/bin/activate
+pip install insightface onnxruntime opencv-python-headless python-multipart
+```
+
+**Threshold note:** `ARCFACE_SIMILARITY_THRESHOLD = 0.50` — marked for calibration after real enrollment testing. InsightFace buffalo_l genuine pairs typically score 0.50–0.80 cosine similarity; 0.50 is conservative and should be tuned upward once real data is available.
 
 ---
 
@@ -228,4 +251,4 @@ The current system uses face-api.js (128-dim embeddings, TensorFlow.js, client-s
 
 3. **One bug or feature at a time. Never batch.** Complete, test, and commit one thing before starting the next. Do not group multiple fixes into one pass.
 
-4. **Never touch face recognition code until the ArcFace migration is explicitly started.** Do not modify anything related to embedding generation, similarity thresholds, vector dimensions, or face-api.js model loading unless the user explicitly says "start the ArcFace migration." The current face recognition pipeline is intentionally left as-is until that migration is scoped and confirmed.
+4. **The ArcFace migration is now explicitly started (2026-03-30).** All face recognition code is in scope for modification per the approved 12-step plan in Section 6. Follow the plan step by step — do not deviate from the approved approach without user confirmation.

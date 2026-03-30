@@ -8,3 +8,7 @@ passlib[bcrypt]
 python-dotenv
 alembic
 psycopg2-binary
+python-multipart
+insightface
+onnxruntime
+opencv-python-headless

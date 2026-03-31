@@ -10,86 +10,57 @@
     <div class="container">
         <h1>Attendance System Login</h1>
         <p>Scan your face to login</p>
-        
+
         <div id="camera-container">
             <video id="video" autoplay playsinline></video>
-            <canvas id="canvas" style="display:none;"></canvas>
         </div>
-        
+
         <div id="controls">
             <button onclick="captureAndLogin()" class="button">Capture & Login</button>
         </div>
-        
+
         <p id="message"></p>
     </div>
-    
-    <script src="static/face-api.min.js"></script>
+
     <script src="static/script.js"></script>
     <script src="static/api-v2.js"></script>
     <script>
-        let video, canvas, ctx;
-        
         async function init() {
-            video = document.getElementById('video');
-            canvas = document.getElementById('canvas');
-            ctx = canvas.getContext('2d');
-            
-            // Load face-api models
-            const modelsLoaded = await loadFaceApiModels();
-            if (!modelsLoaded) {
-                document.getElementById('message').textContent = 'Failed to load face detection models';
-                return;
-            }
-            
-            // Start camera
             await startCamera('user');
         }
-        
+
         async function captureAndLogin() {
             const messageEl = document.getElementById('message');
-            messageEl.textContent = 'Detecting face...';
+            messageEl.textContent = 'Capturing frame...';
             messageEl.style.color = 'black';
-            
+
             try {
-                // Capture frame
-                canvas.width = video.videoWidth;
-                canvas.height = video.videoHeight;
-                ctx.drawImage(video, 0, 0);
-                
-                // Detect face and get embedding
-                const detections = await faceapi
-                    .detectSingleFace(canvas, new faceapi.TinyFaceDetectorOptions())
-                    .withFaceLandmarks()
-                    .withFaceDescriptor();
-                
-                if (!detections) {
-                    messageEl.textContent = 'No face detected. Please try again.';
+                const imageBlob = await captureFrameAsBlob();
+
+                if (!imageBlob) {
+                    messageEl.textContent = 'Failed to capture frame. Please try again.';
                     messageEl.style.color = 'red';
                     return;
                 }
-                
-                const embedding = Array.from(detections.descriptor);
-                
+
                 messageEl.textContent = 'Verifying identity...';
-                
-                // Login with v2 API
-                const result = await loginWithFaceV2(embedding);
-                
+
+                const result = await loginWithFaceV2(imageBlob);
+
                 // Store credentials
                 localStorage.setItem('access_token', result.access_token);
                 localStorage.setItem('user_id', result.user_id);
                 localStorage.setItem('user_type', result.user_type);
                 localStorage.setItem('user_info', JSON.stringify(result.user_info));
-                
+
                 // Start auto-logout timer
                 if (typeof startAutoLogoutTimer === 'function') {
                     startAutoLogoutTimer();
                 }
-                
-                messageEl.textContent = `Welcome! Redirecting...`;
+
+                messageEl.textContent = 'Welcome! Redirecting...';
                 messageEl.style.color = 'green';
-                
-                // Redirect based on role
+
                 setTimeout(() => {
                     if (result.user_type === 'student') {
                         window.location.href = 'student_dashboard_v2.html';
@@ -99,17 +70,17 @@
                         window.location.href = 'index.html';
                     }
                 }, 1500);
-                
+
             } catch (error) {
                 messageEl.textContent = 'Login failed: ' + error.message;
                 messageEl.style.color = 'red';
                 console.error('Login error:', error);
             }
         }
-        
+
         window.addEventListener('DOMContentLoaded', init);
     </script>
-    
+
     <style>
         #camera-container {
             position: relative;

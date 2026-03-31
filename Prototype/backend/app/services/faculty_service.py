@@ -4,7 +4,11 @@ from typing import List, Optional
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
-SIMILARITY_THRESHOLD = 0.95
+# Conservative starting threshold for InsightFace buffalo_l (512-dim ArcFace embeddings).
+# Genuine pairs typically score 0.50–0.80 cosine similarity; 0.50 is intentionally
+# low to avoid false rejections during initial rollout.
+# CALIBRATE UPWARD after real enrollment testing — target ~0.65–0.70.
+ARCFACE_SIMILARITY_THRESHOLD = 0.50
 
 def identify_faculty_by_face(db: Session, live_embedding: List[float]) -> Optional[dict]:
     """
@@ -23,7 +27,7 @@ def identify_faculty_by_face(db: Session, live_embedding: List[float]) -> Option
     
     result = db.execute(query, {
         "embedding": str(live_embedding),
-        "threshold": SIMILARITY_THRESHOLD
+        "threshold": ARCFACE_SIMILARITY_THRESHOLD
     }).fetchone()
     
     if result:
@@ -50,7 +54,7 @@ def verify_faculty_face(db: Session, faculty_id: int, live_embedding: List[float
         "faculty_id": faculty_id
     }).scalar()
     
-    return result is not None and float(result) > SIMILARITY_THRESHOLD
+    return result is not None and float(result) > ARCFACE_SIMILARITY_THRESHOLD
 
 
 def get_faculty_assignments(db: Session, faculty_id: int) -> List[dict]:

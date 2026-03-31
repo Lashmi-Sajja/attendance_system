@@ -252,3 +252,9 @@ pip install insightface onnxruntime opencv-python-headless python-multipart
 3. **One bug or feature at a time. Never batch.** Complete, test, and commit one thing before starting the next. Do not group multiple fixes into one pass.
 
 4. **The ArcFace migration is now explicitly started (2026-03-30).** All face recognition code is in scope for modification per the approved 12-step plan in Section 6. Follow the plan step by step — do not deviate from the approved approach without user confirmation.
+
+5. **Before marking any deletion complete, grep the entire codebase.** Check for every import, `__init__.py` re-export, and string reference to the deleted symbol. Do not commit until the grep is clean.
+
+6. **After every database migration, immediately verify the schema change on the live DB.** Query the actual column types and indexes — do not rely on Alembic's exit code alone.
+
+7. **After completing each phase, append a summary to `docs/refactoring-log.md`.** Record what changed, why, and the commit hash(es).

@@ -6,7 +6,6 @@ console.log("script.js loaded.");
 // ===================================================================================
 // Set the base URL for your deployed backend here.
 const API_BASE_URL = 'https://attendance-system-rs9e.onrender.com'; // For local testing
-const MODEL_URL = './static/models';
 const AUTO_LOGOUT_TIME = 30 * 60 * 1000; // 30 minutes — matches server JWT expiry
 const LOGOUT_WARNING_TIME = 25 * 60 * 1000; // 25 minutes - show warning
 
@@ -19,17 +18,17 @@ let warningTimer = null;
 function startAutoLogoutTimer() {
     // Clear any existing timers
     clearAutoLogoutTimers();
-    
+
     // Set warning timer (30 minutes)
     warningTimer = setTimeout(() => {
         alert('Your session will expire in 5 minutes. Please save your work.');
     }, LOGOUT_WARNING_TIME);
-    
+
     // Set logout timer (35 minutes)
     logoutTimer = setTimeout(() => {
         performAutoLogout();
     }, AUTO_LOGOUT_TIME);
-    
+
     console.log('Auto-logout timer started: will logout in 35 minutes');
 }
 
@@ -66,22 +65,6 @@ window.addEventListener('DOMContentLoaded', () => {
         startAutoLogoutTimer();
     }
 });
-
-// ===================================================================================
-// FACE-API.JS MODEL LOADING
-// ===================================================================================
-async function loadFaceApiModels() {
-    try {
-        await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
-        await faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL);
-        await faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL);
-        console.log('Face-API models loaded!');
-        return true;
-    } catch (error) {
-        console.error('Error loading Face-API models:', error);
-        return false;
-    }
-}
 
 // ===================================================================================
 // CAMERA MANAGEMENT
@@ -134,15 +117,14 @@ async function startCamera(facingMode = 'user') {
                 break;
             }
         }
-        
+
         if (!idealDeviceId && videoDevices.length > 0) {
-            idealDeviceId = videoDevices[0].deviceId; 
+            idealDeviceId = videoDevices[0].deviceId;
             console.warn(`Ideal camera for facing mode '${facingMode}' not found, falling back to:`, videoDevices[0].label);
         } else if (!idealDeviceId && videoDevices.length === 0) {
             console.error("No video input devices found.");
             return;
         }
-
 
         const constraints = {
             video: {
@@ -154,7 +136,7 @@ async function startCamera(facingMode = 'user') {
         const stream = await navigator.mediaDevices.getUserMedia(constraints);
         currentStream = stream;
         video.srcObject = stream;
-        
+
         // Check zoom capabilities
         const videoTrack = stream.getVideoTracks()[0];
         const capabilities = videoTrack.getCapabilities();
@@ -170,7 +152,7 @@ async function startCamera(facingMode = 'user') {
             zoomCapabilities = null;
             console.log('Zoom not supported on this device');
         }
-        
+
         console.log(`Camera started with facing mode: ${facingMode}`);
     } catch (err) {
         console.error("Error accessing the camera: ", err);
@@ -193,9 +175,9 @@ function updateZoomUI() {
     const slider = document.getElementById('zoom-slider');
     const zoomInBtn = document.getElementById('zoom-in-button');
     const zoomOutBtn = document.getElementById('zoom-out-button');
-    
+
     if (!slider) return;
-    
+
     if (zoomCapabilities) {
         slider.min = zoomCapabilities.min;
         slider.max = zoomCapabilities.max;
@@ -213,10 +195,10 @@ function updateZoomUI() {
 
 async function applyZoom(zoomLevel) {
     if (!currentStream || !zoomCapabilities) return;
-    
+
     const videoTrack = currentStream.getVideoTracks()[0];
     const constraints = { advanced: [{ zoom: zoomLevel }] };
-    
+
     try {
         await videoTrack.applyConstraints(constraints);
         currentZoom = zoomLevel;
@@ -230,13 +212,13 @@ function initZoomControls() {
     const slider = document.getElementById('zoom-slider');
     const zoomInBtn = document.getElementById('zoom-in-button');
     const zoomOutBtn = document.getElementById('zoom-out-button');
-    
+
     if (slider) {
         slider.addEventListener('input', (e) => {
             applyZoom(parseFloat(e.target.value));
         });
     }
-    
+
     if (zoomInBtn) {
         zoomInBtn.addEventListener('click', () => {
             if (!zoomCapabilities) return;
@@ -245,7 +227,7 @@ function initZoomControls() {
             applyZoom(newZoom);
         });
     }
-    
+
     if (zoomOutBtn) {
         zoomOutBtn.addEventListener('click', () => {
             if (!zoomCapabilities) return;
@@ -257,57 +239,32 @@ function initZoomControls() {
 }
 
 // ===================================================================================
-// FACIAL RECOGNITION & EMBEDDING
+// FRAME CAPTURE
 // ===================================================================================
-let displaySize; // To store video dimensions for face-api.js
-
-async function getFaceEmbedding() {
+async function captureFrameAsBlob() {
     const video = document.getElementById('video');
     const messageElement = document.getElementById('message');
 
     if (!video || !video.srcObject) {
         if (messageElement) messageElement.innerText = 'Camera not active. Please start camera.';
-        console.error('Camera not active.');
         return null;
     }
 
-    if (!faceapi.nets.tinyFaceDetector.isLoaded || !faceapi.nets.faceLandmark68Net.isLoaded || !faceapi.nets.faceRecognitionNet.isLoaded) {
-        if (messageElement) messageElement.innerText = 'Face detection models not loaded yet. Please wait.';
-        console.error('Face-API models not loaded.');
-        return null;
-    }
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
 
-    if (!displaySize || displaySize.width === 0 || displaySize.height === 0) {
-        displaySize = { width: video.videoWidth, height: video.videoHeight };
-    }
-
-    try {
-        const detections = await faceapi.detectSingleFace(
-            video,
-            new faceapi.TinyFaceDetectorOptions({ 
-                inputSize: 416,
-                scoreThreshold: 0.6
-            })
-        ).withFaceLandmarks().withFaceDescriptor();
-
-        if (detections && detections.descriptor) {
-            if (detections.detection.score < 0.7) {
-                if (messageElement) messageElement.innerText = 'Face detected but quality too low. Please improve lighting and face the camera directly.';
-                console.warn('Low detection confidence:', detections.detection.score);
-                return null;
+    return new Promise((resolve) => {
+        canvas.toBlob((blob) => {
+            if (!blob) {
+                if (messageElement) messageElement.innerText = 'Failed to capture frame.';
+                resolve(null);
+            } else {
+                resolve(blob);
             }
-            if (messageElement) messageElement.innerText = 'Face detected. Generating embedding...';
-            return Array.from(detections.descriptor);
-        } else {
-            if (messageElement) messageElement.innerText = 'No face detected. Please ensure your face is clearly visible.';
-            console.warn('No face detected.');
-            return null;
-        }
-    } catch (error) {
-        if (messageElement) messageElement.innerText = 'Error processing face: ' + error.message;
-        console.error('Error in getFaceEmbedding:', error);
-        return null;
-    }
+        }, 'image/jpeg', 0.9);
+    });
 }
 
 // ===================================================================================
@@ -331,111 +288,6 @@ function getServerUrl() {
     }
     // Fall back to API_BASE_URL
     return API_BASE_URL;
-}
-
-async function loginUser() {
-    const messageElement = document.getElementById('message');
-    if (messageElement) messageElement.innerText = 'Attempting to log in...';
-
-    const faceEmbedding = await getFaceEmbedding();
-
-    if (!faceEmbedding) {
-        return; // Message handled by getFaceEmbedding
-    }
-
-    try {
-        const response = await fetch(`${API_BASE_URL}/api/auth/login-with-face`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ face_embedding: faceEmbedding }),
-        });
-
-        const data = await response.json();
-
-        if (response.ok) {
-            localStorage.setItem('access_token', data.access_token);
-            localStorage.setItem('user_type', data.user_type); // Store user role
-            localStorage.setItem('server_ip', API_BASE_URL); // Ensure server_ip is set
-            
-            // Start auto-logout timer after successful login
-            startAutoLogoutTimer();
-            
-            const userType = data.user_type; 
-            const username = data.username;
-            if (messageElement) messageElement.innerText = `Welcome ${username}! Login successful.`;
-            
-            setTimeout(() => {
-                if (userType === 'student') {
-                    window.location.href = 'student_dashboard.html';
-                } else if (userType === 'faculty') {
-                    window.location.href = 'faculty_dashboard.html';
-                } else {
-                    console.error('Unknown user type received:', userType);
-                    window.location.href = 'index.html';
-                }
-            }, 2000);
-            
-        } else {
-            if (messageElement) messageElement.innerText = `Login failed: ${data.detail || 'Unknown error'}`;
-            console.error('Login failed:', data);
-        }
-    } catch (error) {
-        if (messageElement) messageElement.innerText = 'Network error or server unreachable.';
-        console.error('Fetch error:', error);
-    }
-}
-
-async function verifyFace(endpoint, successRedirect, failureMessage) {
-    const messageElement = document.getElementById('message');
-    if (messageElement) messageElement.innerText = 'Verifying face...';
-    
-    const faceEmbedding = await getFaceEmbedding();
-
-    if (!faceEmbedding) {
-        return; // Message handled by getFaceEmbedding
-    }
-
-    const accessToken = getAccessToken();
-
-    if (!accessToken) {
-        if (messageElement) messageElement.innerText = 'Authentication error. Please log in again.';
-        console.error('Authentication error: Access Token missing.');
-        return;
-    }
-
-    const sessionId = sessionStorage.getItem('activeSessionId');
-    const requestBody = { live_embedding: faceEmbedding };
-    if (sessionId) {
-        requestBody.session_id = sessionId;
-    }
-
-    try {
-        const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${accessToken}`
-            },
-            body: JSON.stringify(requestBody),
-        });
-
-        const data = await response.json();
-
-        if (response.ok) {
-            if (messageElement) messageElement.innerText = 'Verification successful!';
-            setTimeout(() => {
-                window.location.href = successRedirect;
-            }, 1000);
-        } else {
-            if (messageElement) messageElement.innerText = `${failureMessage}: ${data.detail || 'Unknown error'}`;
-            console.error('Verification failed:', data);
-        }
-    } catch (error) {
-        if (messageElement) messageElement.innerText = 'Network error or server unreachable.';
-        console.error('Fetch error:', error);
-    }
 }
 
 // ===================================================================================

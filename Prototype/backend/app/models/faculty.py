@@ -7,5 +7,5 @@ class Faculty(Base):
     __tablename__ = 'faculty'
     
     faculty_id = Column(Integer, primary_key=True, autoincrement=True)
-    faculty_face_embedding = Column(Vector(128), nullable=False)
+    faculty_face_embedding = Column(Vector(512), nullable=False)
     department = Column(String(50), nullable=False)

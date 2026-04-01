@@ -7,5 +7,5 @@ class Student(Base):
     __tablename__ = 'students'
     
     roll_no = Column(String(20), primary_key=True)
-    student_face_embedding = Column(Vector(128), nullable=False)
+    student_face_embedding = Column(Vector(512), nullable=False)
     class_id = Column(Integer, ForeignKey('classes.class_id'), nullable=False)

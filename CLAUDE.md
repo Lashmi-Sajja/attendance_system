@@ -101,7 +101,7 @@ attendance_system/
 
 **Phase 0 is complete.** All 6 critical bugs identified in the audit have been fixed.
 **Phase 1 is complete.** All V1 code has been deleted. Only V2 remains.
-**Phase 2 (ArcFace migration) is in progress.** Plan approved, `requirements.txt` updated. Blocked on `pip install` (no network in dev environment) — install manually then continue from Step 2.
+**Phase 2 (ArcFace migration) is complete (2026-04-01).** All 12 steps done. Manual `pip install` required before running the backend (no network in dev environment).
 
 ### Database Schema (V2 — 7 tables)
 ```
@@ -212,28 +212,28 @@ attendance       (attendance_id PK, roll_no FK, session_id FK, marked_at)
 - Live attendance count on faculty dashboard during active session
 - Admin manual override for attendance
 
-### Phase 2 — ArcFace Migration (IN PROGRESS)
+### Phase 2 — ArcFace Migration (**COMPLETE** — 2026-04-01)
 
 **Architecture shift:** Browser now captures a raw JPEG frame and sends it to the backend. Backend runs InsightFace buffalo_l server-side, extracts 512-dim embedding, discards the image immediately. No photo is stored at any point.
 
-**Approved 12-step plan — current status:**
+**Approved 12-step plan — final status:**
 
 | Step | Description | Status |
 |------|-------------|--------|
-| 1 | Add `insightface`, `onnxruntime`, `opencv-python-headless`, `python-multipart` to `requirements.txt` | `requirements.txt` updated — **blocked on `pip install` (no network)** |
-| 2 | Create `app/services/face_service.py` — InsightFace singleton + `extract_embedding(image_bytes)` | Not started |
-| 3 | Alembic migration: `vector(128)` → `vector(512)` + rebuild HNSW indexes; update `schema.sql` | Not started |
-| 4 | Update `SIMILARITY_THRESHOLD` → `ARCFACE_SIMILARITY_THRESHOLD = 0.50` in both services | Not started |
-| 5 | Update `auth_v2.py`: accept `UploadFile` image instead of `List[float]` embedding | Not started |
-| 6 | Update `attendance_v2.py`: accept `UploadFile` image + `Form` session_id | Not started |
-| 7 | Update `script.js`: remove `loadFaceApiModels()` + `getFaceEmbedding()`; add `captureFrameAsBlob()` | Not started |
-| 8 | Update `api-v2.js`: send `FormData` instead of JSON for login and attendance | Not started |
-| 9 | Update `login_v2.html` and `mark_attendance_v2.html`: remove face-api.min.js | Not started |
-| 10 | Update ORM models: `Vector(128)` → `Vector(512)` | Not started |
-| 11 | Update `populate_students.py`: replace `face_recognition` with InsightFace buffalo_l | Not started |
-| 12 | Update CLAUDE.md | Not started |
+| 1 | Add `insightface`, `onnxruntime`, `opencv-python-headless`, `python-multipart` to `requirements.txt` | Done (6463809) |
+| 2 | Create `app/services/face_service.py` — InsightFace singleton + `extract_embedding(image_bytes)` | Done (b102b95) |
+| 3 | Alembic migration: `vector(128)` → `vector(512)` + rebuild HNSW indexes; update `schema.sql` | Done (812b04d) |
+| 4 | Update `SIMILARITY_THRESHOLD` → `ARCFACE_SIMILARITY_THRESHOLD = 0.50` in both services | Done (3d2e3b3) |
+| 5 | Update `auth_v2.py`: accept `UploadFile` image instead of `List[float]` embedding | Done (2bedc04) |
+| 6 | Update `attendance_v2.py`: accept `UploadFile` image + `Form` session_id | Done (b385c54) |
+| 7 | Update `script.js`: remove `loadFaceApiModels()` + `getFaceEmbedding()`; add `captureFrameAsBlob()` | Done (ba51bfa) |
+| 8 | Update `api-v2.js`: send `FormData` instead of JSON for login and attendance | Done (74d1be7) |
+| 9 | Update `login_v2.html` and `mark_attendance_v2.html`: remove face-api.min.js | Done (2c456df) |
+| 10 | Update ORM models: `Vector(128)` → `Vector(512)` | Done (2f39309) |
+| 11 | Update `populate_students.py`: replace `face_recognition` with InsightFace buffalo_l | Done (5ab814a) |
+| 12 | Update CLAUDE.md | Done |
 
-**To resume:** Install packages first, then continue from Step 2:
+**Note — manual install required before running backend:** Packages in `requirements.txt` must be installed manually (no network in dev environment):
 ```bash
 cd Prototype/backend && source venv/bin/activate
 pip install insightface onnxruntime opencv-python-headless python-multipart

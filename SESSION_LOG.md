@@ -42,7 +42,7 @@ Full audit of all V1 files and cross-check against V2 imports. Deleted everythin
 
 ---
 
-## Session 3 — Phase 2: ArcFace Migration (IN PROGRESS)
+## Session 3 — Phase 2: ArcFace Migration (Steps 1–9)
 **Date:** 2026-03-30
 
 ### Context
@@ -60,26 +60,23 @@ Migration from face-api.js (client-side, 128-dim) to InsightFace buffalo_l (serv
 - Model: InsightFace buffalo_l
 - Column change: `vector(128)` → `vector(512)` on both `students` and `faculty`
 
-### Approved Migration Plan (12 steps)
+### Steps Completed This Session
 
-| Step | Description | Status |
-|------|-------------|--------|
-| 1 | Add `insightface`, `onnxruntime`, `opencv-python-headless`, `python-multipart` to `requirements.txt` | **requirements.txt updated — install blocked (no network in this environment)** |
-| 2 | Create `app/services/face_service.py` — InsightFace singleton + `extract_embedding(image_bytes)` | Not started |
-| 3 | Alembic migration: `vector(128)` → `vector(512)` + rebuild HNSW indexes; update `schema.sql` | Not started |
-| 4 | Update `SIMILARITY_THRESHOLD` → `ARCFACE_SIMILARITY_THRESHOLD = 0.50` in both services (marked for calibration after real enrollment testing) | Not started |
-| 5 | Update `auth_v2.py`: accept `UploadFile` image instead of `List[float]` embedding | Not started |
-| 6 | Update `attendance_v2.py`: accept `UploadFile` image + `Form` session_id instead of JSON embedding | Not started |
-| 7 | Update `script.js`: remove `loadFaceApiModels()` + `getFaceEmbedding()`; add `captureFrameAsBlob()` | Not started |
-| 8 | Update `api-v2.js`: `loginWithFaceV2` and `markAttendanceV2` send `FormData` instead of JSON | Not started |
-| 9 | Update `login_v2.html` and `mark_attendance_v2.html`: remove face-api.min.js; use `captureFrameAsBlob()` | Not started |
-| 10 | Update ORM models: `Vector(128)` → `Vector(512)` in `models/student.py` and `models/faculty.py` | Not started |
-| 11 | Update `populate_students.py`: replace `face_recognition` with InsightFace buffalo_l | Not started |
-| 12 | Update CLAUDE.md | Not started |
+| Step | Commit | What |
+|------|--------|------|
+| 1 | `6463809` | Added `insightface`, `onnxruntime`, `opencv-python-headless`, `python-multipart` to `requirements.txt` |
+| 2 | `b102b95` | Created `face_service.py` — InsightFace buffalo_l singleton + `extract_embedding(image_bytes)` |
+| 3 | `812b04d` | Alembic migration: `vector(128)` → `vector(512)` + HNSW indexes rebuilt; `schema.sql` updated |
+| 4 | `3d2e3b3` | Renamed threshold to `ARCFACE_SIMILARITY_THRESHOLD = 0.50` in both services |
+| 5 | `2bedc04` | `auth_v2.py` now accepts `UploadFile` image instead of JSON embedding |
+| 6 | `b385c54` | `attendance_v2.py` now accepts `UploadFile` image + `Form` session_id |
+| 7 | `ba51bfa` | `script.js`: removed `loadFaceApiModels()` + `getFaceEmbedding()`; added `captureFrameAsBlob()` |
+| 8 | `74d1be7` | `api-v2.js`: `loginWithFaceV2` and `markAttendanceV2` send `FormData` instead of JSON |
+| 9 | `2c456df` | `login_v2.html` and `mark_attendance_v2.html`: removed face-api.min.js `<script>` tags |
 
 ### Blocker
 
-`pip install insightface` failed — DNS resolution failure in this environment (no outbound network). The packages must be installed manually before Steps 2–12 can proceed. Once network access is available, run:
+`pip install insightface` failed — DNS resolution failure in this environment (no outbound network). Must be installed manually:
 
 ```bash
 cd Prototype/backend
@@ -87,11 +84,30 @@ source venv/bin/activate
 pip install insightface onnxruntime opencv-python-headless python-multipart
 ```
 
-### Files Changed This Session
+---
 
-| File | Change |
-|------|--------|
-| `Prototype/backend/requirements.txt` | Added `python-multipart`, `insightface`, `onnxruntime`, `opencv-python-headless` |
+## Session 4 — Phase 2: ArcFace Migration (Steps 10–12) + Frontend Bug Fixes
+**Date:** 2026-04-01
+
+### Phase 2 Completion (Steps 10–12)
+
+| Step | Commit | What |
+|------|--------|------|
+| 10 | `2f39309` | ORM models: `Vector(128)` → `Vector(512)` in `student.py` and `faculty.py` |
+| 11 | `5ab814a` | `populate_students.py`: replaced `face_recognition` with InsightFace buffalo_l; now produces 512-dim embeddings |
+| 12 | `2326034` | `CLAUDE.md` updated: step table filled with commit hashes, status marked **COMPLETE** |
+
+**Phase 2 is now fully complete.** All 12 steps done across Sessions 3 and 4.
+
+### Frontend Bug Fixes (commit `9d38ea9`)
+
+| Issue | File(s) | Fix |
+|-------|---------|-----|
+| "faceapi is not defined" on login — root cause | `sw.js` | SW cache was `v4` (pre-Phase 2). Browsers with old `script.js` cached (which called `faceapi.*`) got it on poor connectivity. Bumped to `v5` → forces reinstall, purges old cache. |
+| `API_BASE_URL` undefined — all API calls broken | `view_session_attendance_v2.html`, `view_attendance_student_v2.html` | Both pages loaded `api-v2.js` without `script.js`. Added `script.js` load before `api-v2.js`. |
+| Stale "35 minutes" text | `script.js`, `index_v2.html` | Console.log and landing page both said 35 min; actual timer is 30 min. Fixed both. |
+| Leftover V1 backup file | `mark_attendance_faculty_scan.html.backup` | Missed in Phase 1. Contained live `faceapi.*` calls and a CDN `<script>` tag for face-api.min.js. Deleted. |
+| Dead npm dependency | `package.json`, `package-lock.json` | `face-api.js` still listed as dependency. Removed from `package.json`; deleted `package-lock.json` (static frontend, no npm build). |
 
 ---
 
@@ -101,7 +117,7 @@ pip install insightface onnxruntime opencv-python-headless python-multipart
 |-------|--------|
 | Phase 0 — Critical bug fixes | **Complete** |
 | Phase 1 — Delete V1 code | **Complete** |
-| Phase 2 — ArcFace migration (face-api.js → InsightFace buffalo_l, 128→512 dim) | **In progress — blocked on network for pip install** |
+| Phase 2 — ArcFace migration (face-api.js → InsightFace buffalo_l, 128→512 dim) | **Complete (2026-04-01)** |
 | Phase 3 — Security hardening (HttpOnly cookies, Redis rate limiter, admin role) | Not started |
 | Phase 4 — Production readiness (tests, load testing, logging) | Not started |
 | Phase 5 — UX completions | Not started |

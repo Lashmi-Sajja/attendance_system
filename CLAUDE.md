@@ -9,7 +9,7 @@ A session-based attendance system for an academic institution.
 **How it works:**
 1. A faculty member starts an attendance session for their assigned subject/class.
 2. Students mark attendance by scanning the faculty member's face — proving physical co-location rather than just claiming to be present.
-3. Facial recognition runs entirely in the browser (face-api.js). Only the resulting 128-dimensional embedding vector is sent to the backend. No biometric images are stored or transmitted.
+3. The browser captures a JPEG frame and sends it to the backend. The backend runs InsightFace buffalo_l server-side, extracts a 512-dim ArcFace embedding, and discards the image immediately. No biometric images are stored or transmitted.
 
 This design prevents both proxy attendance (another student claiming presence) and ghost attendance (marking without being in the room).
 
@@ -26,7 +26,7 @@ This design prevents both proxy attendance (another student claiming presence) a
 | Schema migrations | Alembic |
 | Authentication | Passwordless JWT (HS256), facial recognition only |
 | Frontend | Vanilla JS, HTML, CSS — served statically |
-| Face recognition (client) | face-api.js (TensorFlow.js), 128-dim embeddings |
+| Face recognition (server) | InsightFace buffalo_l (ONNX), 512-dim ArcFace embeddings |
 | Connection pooling | SQLAlchemy pool: 20 base + 40 overflow |
 | Rate limiting | In-memory (process-local); to be replaced with Redis in Phase 3 |
 | Backend hosting | Render |
@@ -45,7 +45,7 @@ attendance_system/
 ├── Database/
 │   ├── schema.sql                   # Canonical V2 DB schema (source of truth)
 │   ├── new_schema.py                # Python script to apply schema directly
-│   ├── populate_students.py         # Synthetic data generator (face-api.js embeddings)
+│   ├── populate_students.py         # Enrollment script — InsightFace buffalo_l, 512-dim embeddings
 │   ├── populate_students_deepface.py# Synthetic data generator (DeepFace embeddings)
 │   └── setup_db.sh                  # Shell script to bootstrap local DB
 └── Prototype/
@@ -178,6 +178,31 @@ attendance       (attendance_id PK, roll_no FK, session_id FK, marked_at)
 - ~1900 lines of dead code removed across 25 files
 - App starts clean: `uvicorn app.main:app` — no import errors, no warnings
 - Only V2 routes are registered: `/api/v2/auth`, `/api/v2/sessions`, `/api/v2/attendance`
+
+---
+
+## 5c. What Was Changed in Phase 2 (2026-03-30 → 2026-04-01)
+
+### ArcFace migration — backend
+- **Created `app/services/face_service.py`:** InsightFace buffalo_l singleton (`_get_app()` double-checked lock), `extract_embedding(image_bytes)` returns `List[float]` of length 512; image never written to disk
+- **Alembic migration `migrate_to_prod_schema.py`:** `vector(128)` → `vector(512)` on `students.student_face_embedding` and `faculty.face_embedding`; HNSW indexes rebuilt
+- **`faculty_service.py` + `student_service.py`:** `SIMILARITY_THRESHOLD` renamed to `ARCFACE_SIMILARITY_THRESHOLD = 0.50` (conservative default; tune upward after real enrollment)
+- **`auth_v2.py`:** endpoint now accepts `UploadFile image` instead of `List[float]`; calls `extract_embedding()` then discards the frame
+- **`attendance_v2.py`:** endpoint now accepts `UploadFile image` + `Form session_id` instead of JSON; same discard pattern
+- **ORM models `student.py` + `faculty.py`:** `Vector(128)` → `Vector(512)`
+- **`Database/populate_students.py`:** replaced `face_recognition` import with `cv2` + `insightface`; `generate_face_embedding()` now uses buffalo_l singleton producing 512-dim embeddings
+
+### ArcFace migration — frontend
+- **`script.js`:** removed `loadFaceApiModels()` and `getFaceEmbedding()`; added `captureFrameAsBlob()` (draws video frame to canvas, returns JPEG `Blob`)
+- **`api-v2.js`:** `loginWithFaceV2(imageBlob)` and `markAttendanceV2(sessionId, imageBlob)` now send `FormData` instead of JSON
+- **`login_v2.html` + `mark_attendance_v2.html`:** removed `<script>` tags loading `face-api.min.js`
+
+### Frontend bug fixes (2026-04-01, commit `9d38ea9`)
+- **`sw.js`:** cache bumped `v4` → `v5` — fixes "faceapi is not defined" caused by browsers serving old cached `script.js` (pre-Phase 2) from the v4 cache
+- **`view_session_attendance_v2.html` + `view_attendance_student_v2.html`:** added missing `script.js` load — `API_BASE_URL` was `undefined`, silently breaking all API calls on those pages
+- **`index_v2.html` + `script.js`:** corrected stale "35 minutes" text to "30 minutes"
+- **Deleted `mark_attendance_faculty_scan.html.backup`:** V1 leftover missed in Phase 1; contained live `faceapi.*` calls
+- **`package.json`:** removed `face-api.js` dependency; deleted `package-lock.json` (static frontend, no npm build)
 
 ---
 

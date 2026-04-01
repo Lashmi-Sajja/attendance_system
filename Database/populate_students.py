@@ -7,8 +7,9 @@ import os
 import sys
 import psycopg2
 from pathlib import Path
-import face_recognition
+import cv2
 import numpy as np
+from insightface.app import FaceAnalysis
 
 # Database connection
 DB_CONFIG = {
@@ -54,17 +55,34 @@ def extract_class_info(roll_no):
     
     return batch_year, department, year, section
 
+_face_app = None
+
+def _get_face_app() -> FaceAnalysis:
+    global _face_app
+    if _face_app is None:
+        app = FaceAnalysis(name="buffalo_l", allowed_modules=["detection", "recognition"])
+        app.prepare(ctx_id=-1, det_thresh=0.5, det_size=(640, 640))
+        _face_app = app
+    return _face_app
+
 def generate_face_embedding(image_path):
-    """Generate 128-d face embedding from image"""
+    """Generate 512-d ArcFace embedding from image using InsightFace buffalo_l"""
     try:
-        image = face_recognition.load_image_file(image_path)
-        encodings = face_recognition.face_encodings(image)
-        
-        if len(encodings) > 0:
-            return encodings[0].tolist()
-        else:
+        img = cv2.imread(str(image_path))
+        if img is None:
+            print(f"  ⚠ Could not decode image: {image_path}")
+            return None
+
+        app = _get_face_app()
+        faces = app.get(img)
+
+        if not faces:
             print(f"  ⚠ No face detected in {image_path}")
             return None
+
+        # Pick largest face by bounding-box area
+        best = max(faces, key=lambda f: (f.bbox[2] - f.bbox[0]) * (f.bbox[3] - f.bbox[1]))
+        return best.embedding.tolist()
     except Exception as e:
         print(f"  ✗ Error processing {image_path}: {e}")
         return None

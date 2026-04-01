@@ -29,7 +29,7 @@ function startAutoLogoutTimer() {
         performAutoLogout();
     }, AUTO_LOGOUT_TIME);
 
-    console.log('Auto-logout timer started: will logout in 35 minutes');
+    console.log('Auto-logout timer started: will logout in 30 minutes');
 }
 
 function clearAutoLogoutTimers() {

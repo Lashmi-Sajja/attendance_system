@@ -1,5 +1,5 @@
 // sw.js (Service Worker)
-const CACHE_NAME = 'attendance-system-cache-v4';
+const CACHE_NAME = 'attendance-system-cache-v5';
 const urlsToCache = [
   '/',
   '/index_v2.html',

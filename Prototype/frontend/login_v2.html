@@ -64,10 +64,10 @@
                 setTimeout(() => {
                     if (result.user_type === 'student') {
                         window.location.href = 'student_dashboard_v2.html';
-                    } else if (result.user_type === 'faculty') {
+                    } else if (result.user_type === 'faculty' || result.user_type === 'admin') {
                         window.location.href = 'faculty_dashboard_v2.html';
                     } else {
-                        window.location.href = 'index.html';
+                        window.location.href = 'index_v2.html';
                     }
                 }, 1500);
 

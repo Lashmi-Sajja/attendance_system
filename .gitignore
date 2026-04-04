@@ -21,3 +21,10 @@ venv/
 
 # Blackbox CLI specific files
 .blackboxcli/
+
+# Student/faculty photo data (large binary files — not for repo)
+*.rar
+Prototype/backend/data/
+
+# Claude Code memory (local session context — not for repo)
+memory/

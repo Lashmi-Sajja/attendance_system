@@ -7,48 +7,32 @@ from datetime import date, datetime
 
 def start_session(db: Session, assign_id: int) -> dict:
     """
-    Start a new attendance session
-    Returns: session details
+    Start a new attendance session.
+    Each call creates a new row — multiple sessions per day are allowed.
+    Only one session may be active at a time (enforced by partial unique index).
     """
-    # Atomic insert — ON CONFLICT handles the TOCTOU race.
-    # If a session row for (assign_id, today) already exists, DO NOTHING and
-    # RETURNING yields no row; we then inspect the existing row to decide.
+    # The partial unique index uq_active_session_per_day prevents two concurrent
+    # active sessions for the same assignment on the same day.
+    # ON CONFLICT fires only when an active session already exists → raise 409.
     insert_query = text("""
         INSERT INTO active_sessions (assign_id, session_date, started_at, is_active)
         VALUES (:assign_id, CURRENT_DATE, NOW(), true)
-        ON CONFLICT (assign_id, session_date) DO NOTHING
-        RETURNING session_id, started_at, true AS is_new
+        ON CONFLICT (assign_id, session_date) WHERE is_active = TRUE DO NOTHING
+        RETURNING session_id, started_at
     """)
     result = db.execute(insert_query, {"assign_id": assign_id}).fetchone()
 
     if result is None:
-        # Row already existed — check whether it is active or can be reactivated.
-        existing = db.execute(text("""
-            SELECT session_id, is_active
-            FROM active_sessions
-            WHERE assign_id = :assign_id AND session_date = CURRENT_DATE
-        """), {"assign_id": assign_id}).fetchone()
+        db.rollback()
+        raise ValueError("Session already active for this assignment today")
 
-        if existing.is_active:
-            db.rollback()
-            raise ValueError("Session already active for this assignment today")
-
-        # Reactivate the ended session (no total_sessions increment — not a new session).
-        result = db.execute(text("""
-            UPDATE active_sessions
-            SET is_active = true, started_at = NOW(), ended_at = NULL
-            WHERE session_id = :session_id
-            RETURNING session_id, started_at
-        """), {"session_id": existing.session_id}).fetchone()
-        db.commit()
-    else:
-        # Genuinely new session — increment the counter.
-        db.execute(text("""
-            UPDATE faculty_assignments
-            SET total_sessions = total_sessions + 1
-            WHERE assign_id = :assign_id
-        """), {"assign_id": assign_id})
-        db.commit()
+    # New session created — increment the counter.
+    db.execute(text("""
+        UPDATE faculty_assignments
+        SET total_sessions = total_sessions + 1
+        WHERE assign_id = :assign_id
+    """), {"assign_id": assign_id})
+    db.commit()
 
     return {
         "session_id": result.session_id,

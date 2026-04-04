@@ -52,7 +52,7 @@ CREATE TABLE active_sessions (
     started_at TIMESTAMP NOT NULL DEFAULT NOW(),
     ended_at TIMESTAMP,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    CONSTRAINT unique_active_session UNIQUE (assign_id, session_date)
+    -- no full unique constraint here; see partial index below
 );
 
 -- 7. Attendance Table
@@ -73,5 +73,7 @@ CREATE INDEX idx_assignments_faculty ON faculty_assignments(faculty_id);
 CREATE INDEX idx_assignments_class ON faculty_assignments(class_id);
 CREATE INDEX idx_sessions_active ON active_sessions(is_active);
 CREATE INDEX idx_sessions_date ON active_sessions(session_date);
+-- Only one active session per assignment per day (allows multiple ended sessions)
+CREATE UNIQUE INDEX uq_active_session_per_day ON active_sessions (assign_id, session_date) WHERE is_active = TRUE;
 CREATE INDEX idx_attendance_student ON attendance(roll_no);
 CREATE INDEX idx_attendance_session ON attendance(session_id);

@@ -25,12 +25,12 @@
     <script src="static/script.js"></script>
     <script src="static/api-v2.js"></script>
     <script>
-        function handleLogout(event) {
+        async function handleLogout(event) {
             event.preventDefault();
             if (typeof clearAutoLogoutTimers === 'function') {
                 clearAutoLogoutTimers();
             }
-            localStorage.clear();
+            await logoutV2();
             window.location.href = 'login_v2.html';
         }
         

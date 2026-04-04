@@ -5,7 +5,7 @@ console.log("script.js loaded.");
 // CONFIGURATION
 // ===================================================================================
 // Set the base URL for your deployed backend here.
-const API_BASE_URL = 'https://attendance-system-rs9e.onrender.com'; // For local testing
+const API_BASE_URL = 'http://localhost:8000'; // Local development
 const AUTO_LOGOUT_TIME = 30 * 60 * 1000; // 30 minutes — matches server JWT expiry
 const LOGOUT_WARNING_TIME = 25 * 60 * 1000; // 25 minutes - show warning
 
@@ -43,25 +43,25 @@ function clearAutoLogoutTimers() {
     }
 }
 
-function performAutoLogout() {
+async function performAutoLogout() {
     console.log('Auto-logout triggered');
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('user_type');
-    localStorage.removeItem('server_ip');
+    if (typeof logoutV2 === 'function') {
+        await logoutV2();
+    }
     alert('Your session has expired for security reasons. Please login again.');
     window.location.href = 'login_v2.html';
 }
 
-// Reset timer on user activity (optional - keeps session alive with activity)
+// Reset timer on user activity
 function resetAutoLogoutTimer() {
-    if (localStorage.getItem('access_token')) {
+    if (localStorage.getItem('user_type')) {
         startAutoLogoutTimer();
     }
 }
 
 // Start timer when page loads if user is logged in
 window.addEventListener('DOMContentLoaded', () => {
-    if (localStorage.getItem('access_token')) {
+    if (localStorage.getItem('user_type')) {
         startAutoLogoutTimer();
     }
 });
@@ -271,22 +271,7 @@ async function captureFrameAsBlob() {
 // API INTERACTION
 // ===================================================================================
 
-function getAccessToken() {
-    return localStorage.getItem('access_token');
-}
-
-// Helper functions for dashboard pages
-function getToken() {
-    return localStorage.getItem('access_token');
-}
-
 function getServerUrl() {
-    // Try to get from localStorage first (set by user on login page)
-    const storedUrl = localStorage.getItem('server_ip');
-    if (storedUrl) {
-        return storedUrl.startsWith('http') ? storedUrl : `http://${storedUrl}`;
-    }
-    // Fall back to API_BASE_URL
     return API_BASE_URL;
 }
 

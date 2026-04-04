@@ -1,4 +1,6 @@
-// API V2 Client - Minimal implementation for new schema
+// API V2 Client
+// All requests send credentials: 'include' so the HttpOnly auth cookie is
+// attached automatically. No token is ever read from or written to localStorage.
 const API_V2_BASE = API_BASE_URL + '/api/v2';
 
 // ============================================================================
@@ -6,12 +8,12 @@ const API_V2_BASE = API_BASE_URL + '/api/v2';
 // ============================================================================
 
 async function loginWithFaceV2(imageBlob) {
-    // No Content-Type header — browser sets the multipart boundary automatically
     const form = new FormData();
     form.append('image', imageBlob, 'frame.jpg');
 
     const response = await fetch(`${API_V2_BASE}/auth/login`, {
         method: 'POST',
+        credentials: 'include',
         body: form
     });
 
@@ -23,14 +25,27 @@ async function loginWithFaceV2(imageBlob) {
     return await response.json();
 }
 
+async function logoutV2() {
+    try {
+        await fetch(`${API_V2_BASE}/auth/logout`, {
+            method: 'POST',
+            credentials: 'include',
+        });
+    } catch (_) {
+        // Best-effort — clear local state regardless
+    }
+    localStorage.removeItem('user_id');
+    localStorage.removeItem('user_type');
+    localStorage.removeItem('user_info');
+}
+
 // ============================================================================
 // SESSIONS
 // ============================================================================
 
 async function getActiveSessionsV2() {
-    const token = localStorage.getItem('access_token');
     const response = await fetch(`${API_V2_BASE}/sessions/active`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        credentials: 'include',
     });
 
     if (!response.ok) throw new Error('Failed to fetch sessions');
@@ -38,13 +53,10 @@ async function getActiveSessionsV2() {
 }
 
 async function startSessionV2(assignId) {
-    const token = localStorage.getItem('access_token');
     const response = await fetch(`${API_V2_BASE}/sessions/start`, {
         method: 'POST',
-        headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-        },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ assign_id: assignId })
     });
 
@@ -57,10 +69,9 @@ async function startSessionV2(assignId) {
 }
 
 async function endSessionV2(sessionId) {
-    const token = localStorage.getItem('access_token');
     const response = await fetch(`${API_V2_BASE}/sessions/end/${sessionId}`, {
         method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` }
+        credentials: 'include',
     });
 
     if (!response.ok) throw new Error('Failed to end session');
@@ -68,9 +79,8 @@ async function endSessionV2(sessionId) {
 }
 
 async function getFacultyAssignmentsV2() {
-    const token = localStorage.getItem('access_token');
     const response = await fetch(`${API_V2_BASE}/sessions/faculty/assignments`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        credentials: 'include',
     });
 
     if (!response.ok) throw new Error('Failed to fetch assignments');
@@ -82,15 +92,13 @@ async function getFacultyAssignmentsV2() {
 // ============================================================================
 
 async function markAttendanceV2(sessionId, imageBlob) {
-    const token = localStorage.getItem('access_token');
-    // No Content-Type header — browser sets the multipart boundary automatically
     const form = new FormData();
     form.append('session_id', sessionId);
     form.append('image', imageBlob, 'frame.jpg');
 
     const response = await fetch(`${API_V2_BASE}/attendance/mark`, {
         method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` },
+        credentials: 'include',
         body: form
     });
 
@@ -103,9 +111,8 @@ async function markAttendanceV2(sessionId, imageBlob) {
 }
 
 async function getSessionAttendanceV2(sessionId) {
-    const token = localStorage.getItem('access_token');
     const response = await fetch(`${API_V2_BASE}/attendance/session/${sessionId}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        credentials: 'include',
     });
 
     if (!response.ok) throw new Error('Failed to fetch attendance');
@@ -113,7 +120,6 @@ async function getSessionAttendanceV2(sessionId) {
 }
 
 async function getStudentAttendanceV2(startDate = null, endDate = null) {
-    const token = localStorage.getItem('access_token');
     let url = `${API_V2_BASE}/attendance/student`;
 
     if (startDate && endDate) {
@@ -121,7 +127,7 @@ async function getStudentAttendanceV2(startDate = null, endDate = null) {
     }
 
     const response = await fetch(url, {
-        headers: { 'Authorization': `Bearer ${token}` }
+        credentials: 'include',
     });
 
     if (!response.ok) throw new Error('Failed to fetch attendance');

@@ -22,8 +22,8 @@ load_dotenv()
 # add your model's MetaData object here
 # for 'autogenerate' support
 # from myapp import mymodel
-from app.models.base import Base # You will create this file
-target_metadata = Base.metadata
+# ORM models dropped — migrations use explicit SQL only, no autogenerate
+target_metadata = None
 
 # other values from the config, defined by the needs of env.py,
 # can be acquired:

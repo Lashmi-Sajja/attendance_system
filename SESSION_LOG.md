@@ -111,13 +111,48 @@ pip install insightface onnxruntime opencv-python-headless python-multipart
 
 ---
 
+## Session 5 — Planning, Architecture Decisions, Phase 1 Cleanup
+**Date:** 2026-04-04
+
+### Decisions Made
+
+| Decision | Outcome |
+|---|---|
+| ORM vs raw SQL | **Drop ORM models entirely.** Services already use raw `text()` SQL; pgvector operators have no clean ORM support; models had already drifted from schema. Keep `database.py` (engine + connection pool) only. |
+| Threshold calibration | Keep `ARCFACE_SIMILARITY_THRESHOLD = 0.50` during testing. Calibrate upward after real enrollment data is collected. Do not change without genuine-pair score distribution data. |
+| insightface install blocker | **Resolved.** All 4 packages confirmed installed in venv: insightface 0.7.3, onnxruntime 1.24.4, opencv-python-headless 4.13.0.92, python-multipart 0.0.22. |
+| Student names in enrollment | `student_name` column added as nullable VARCHAR(100). CLI accepts optional `--names` CSV (`roll_no,name`). Names populated when provided; NULL otherwise. |
+| 2022 batch enrollment | `2022.zip` contains `.rar` archives — Python cannot extract RAR. CLI will skip this zip and log the issue. Manual extraction needed: extract zip → extract each RAR → re-run CLI on resulting images. |
+| localStorage JWT risk | Flagged as highest-priority security issue. Must fix before real-user deployment. Phase 3.2 (HttpOnly cookies) to be done before production. |
+| Redis rate limiter urgency | In-memory limiter silently fails on Render multi-instance deployments. Bundled with Phase 3 — not optional. |
+
+### Phase 1 Cleanup Completed
+- Deleted all 8 ORM model files from `app/models/` (zero imports — confirmed by grep before deletion)
+- Added `student_name VARCHAR(100)` nullable to `students` table via Alembic migration
+- Added `faculty_name VARCHAR(100)` nullable to `faculty` table via Alembic migration
+- Updated `schema.sql` to match
+
+### Full Project Plan Established
+See Section 6 in CLAUDE.md for the complete phase-by-phase plan with execution order, status tracking, and notes. Replaces the previous informal pending-work list.
+
+### CLAUDE.md updated this session
+- Tech stack: ORM row updated to reflect raw SQL only
+- Folder structure: removed `models/` file listing, added `enroll_students.py`
+- Current state: removed stale "manual install" blocker note, updated schema to show name columns
+- Section 6: replaced informal pending list with full structured plan (Phases 1–5)
+- Section 7: removed stale ArcFace rule, added execution-order rule and threshold rule
+
+---
+
 ## Phase Status
 
 | Phase | Status |
 |-------|--------|
 | Phase 0 — Critical bug fixes | **Complete** |
-| Phase 1 — Delete V1 code | **Complete** |
+| Phase 1 — Architecture cleanup (V1 deletion, ORM drop, name columns, HNSW fix) | **Mostly complete** — HNSW Alembic fix pending |
 | Phase 2 — ArcFace migration (face-api.js → InsightFace buffalo_l, 128→512 dim) | **Complete (2026-04-01)** |
-| Phase 3 — Security hardening (HttpOnly cookies, Redis rate limiter, admin role) | Not started |
-| Phase 4 — Production readiness (tests, load testing, logging) | Not started |
-| Phase 5 — UX completions | Not started |
+| Phase 2a — Student enrollment CLI | **In progress (2026-04-04)** |
+| Phase 2b — Missing core APIs (enrollment API, timetable, attendance %, session history) | Not started |
+| Phase 3 — Security hardening (admin role → HttpOnly cookies → Redis rate limiter) | Not started |
+| Phase 4 — Production readiness (startup validation, logging, threshold calibration, tests, load test) | Not started |
+| Phase 5 — UX completions (names, attendance %, live count, manual override) | Not started |

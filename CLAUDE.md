@@ -22,7 +22,7 @@ This design prevents both proxy attendance (another student claiming presence) a
 | Backend framework | FastAPI (Python) |
 | Database | PostgreSQL + pgvector extension |
 | Vector similarity search | pgvector HNSW indexes, cosine distance (`<=>`) |
-| ORM / DB access | SQLAlchemy (ORM models defined; V2 services use raw `text()` SQL) |
+| ORM / DB access | SQLAlchemy raw `text()` SQL only — ORM models dropped (Phase 1 cleanup) |
 | Schema migrations | Alembic |
 | Authentication | Passwordless JWT (HS256), facial recognition only |
 | Frontend | Vanilla JS, HTML, CSS — served statically |
@@ -45,7 +45,8 @@ attendance_system/
 ├── Database/
 │   ├── schema.sql                   # Canonical V2 DB schema (source of truth)
 │   ├── new_schema.py                # Python script to apply schema directly
-│   ├── populate_students.py         # Enrollment script — InsightFace buffalo_l, 512-dim embeddings
+│   ├── enroll_students.py           # CLI enrollment tool — reads zip files, extracts ArcFace embeddings, populates students table
+│   ├── populate_students.py         # Legacy enrollment script (file-system based; superseded by enroll_students.py)
 │   ├── populate_students_deepface.py# Synthetic data generator (DeepFace embeddings)
 │   └── setup_db.sh                  # Shell script to bootstrap local DB
 └── Prototype/
@@ -57,22 +58,16 @@ attendance_system/
     │   └── app/
     │       ├── main.py              # FastAPI app entry point; CORS config; router registration
     │       ├── config.py            # Env vars: DATABASE_URL, JWT_SECRET, FRONTEND_URL
-    │       ├── database.py          # SQLAlchemy engine + session factory (connection pooling)
+    │       ├── database.py          # SQLAlchemy engine + session factory (connection pooling) — keep this
     │       ├── core/
     │       │   └── security.py      # JWT creation, decoding, get_current_user dependency
     │       ├── middleware/
     │       │   └── rate_limiter.py  # In-memory rate limiter (process-local, not production-safe)
-    │       ├── models/              # SQLAlchemy ORM models — defined but NOT used by services (known issue)
-    │       │   ├── student.py
-    │       │   ├── faculty.py
-    │       │   ├── class_model.py
-    │       │   ├── subject.py
-    │       │   ├── faculty_assignment.py
-    │       │   ├── active_session.py
-    │       │   └── attendance_new.py
+    │       ├── models/              # DROPPED — ORM models deleted (Phase 1 cleanup, 2026-04-04)
     │       ├── schemas/             # Pydantic request/response schemas (token only — V1 schemas deleted)
     │       │   └── token.py
     │       ├── services/
+    │       │   ├── face_service.py           # InsightFace buffalo_l singleton + extract_embedding(image_bytes)
     │       │   ├── session_service_new.py    # Session logic (start/end/query + class_id helper)
     │       │   ├── attendance_service_new.py # Attendance logic (mark/query)
     │       │   ├── faculty_service.py        # Faculty face verification, assignment queries
@@ -101,19 +96,21 @@ attendance_system/
 
 **Phase 0 is complete.** All 6 critical bugs identified in the audit have been fixed.
 **Phase 1 is complete.** All V1 code has been deleted. Only V2 remains.
-**Phase 2 (ArcFace migration) is complete (2026-04-01).** All 12 steps done. Manual `pip install` required before running the backend (no network in dev environment).
+**Phase 2 (ArcFace migration) is complete (2026-04-01).** All 12 steps done.
+**All required packages installed** in `Prototype/backend/venv`: insightface 0.7.3, onnxruntime 1.24.4, opencv-python-headless 4.13.0.92, python-multipart 0.0.22.
 
 ### Database Schema (V2 — 7 tables)
 ```
-classes          (class_id, department, year, section)
-students         (roll_no PK, class_id FK, face_embedding vector(128), ...)
-faculty          (faculty_id PK, department, face_embedding vector(128), ...)
-subjects         (subject_id PK, subject_name, subject_code)
+classes          (class_id, batch_year, department, year, section)
+students         (roll_no PK, class_id FK, student_face_embedding vector(512), student_name VARCHAR(100) nullable)
+faculty          (faculty_id PK, department, faculty_face_embedding vector(512), faculty_name VARCHAR(100) nullable)
+subjects         (subject_id PK, subject_name)
 faculty_assignments (assign_id PK, faculty_id FK, subject_id FK, class_id FK, total_sessions)
 active_sessions  (session_id PK, assign_id FK, session_date, started_at, ended_at, is_active)
 attendance       (attendance_id PK, roll_no FK, session_id FK, marked_at)
                   UNIQUE (roll_no, session_id)
 ```
+Note: `student_name` and `faculty_name` columns added in Phase 1 cleanup (nullable — names populated separately via CSV).
 
 ---
 
@@ -206,65 +203,148 @@ attendance       (attendance_id PK, roll_no FK, session_id FK, marked_at)
 
 ---
 
-## 6. Known Pending Work
+## 6. Full Project Plan
+
+### Execution Order
+```
+Phase 1 (architecture cleanup)
+  → Phase 2a (enrollment CLI)
+    → Phase 3.1 (admin role in JWT) → Phase 2b (missing APIs)
+      → Phase 3.2 + 3.3 (full security hardening)
+        → Phase 4 (production readiness)
+          → Phase 5 (UX completions)
+```
+
+---
 
 ### Phase 1 — Architecture Cleanup
-- ~~Delete all V1 endpoints, models, services, and frontend pages~~ **Done (2026-03-30)**
-- Add `student_name` and `faculty_name` columns to the schema (Alembic migration required)
-- Add HNSW vector indexes to the Alembic migration (`migrate_to_prod_schema.py` is missing them)
-- Decide: use SQLAlchemy ORM properly in services, or drop ORM models and use psycopg2 directly
 
-### Phase 2 — Missing Core Features
-- V2 enrollment API (`POST /api/v2/admin/enroll-student`, `POST /api/v2/admin/enroll-faculty`)
-- Timetable CRUD (`POST/GET/DELETE /api/v2/admin/assignments`)
-- Attendance percentage endpoint (attended / total_sessions per subject)
-- Session history endpoint for faculty
+| # | Task | Status |
+|---|---|---|
+| 1.1 | ~~Delete all V1 endpoints, models, services, frontend pages~~ | Done (2026-03-30) |
+| 1.2 | Drop ORM models — delete all 8 files in `app/models/` | Done (2026-04-04) |
+| 1.3 | Add `student_name VARCHAR(100)` nullable to `students` table | Done (2026-04-04) |
+| 1.4 | Add `faculty_name VARCHAR(100)` nullable to `faculty` table | Done (2026-04-04) |
+| 1.5 | Fix HNSW indexes missing from Alembic migration (`migrate_to_prod_schema.py`) | Pending |
+
+---
+
+### Phase 2a — Student Enrollment CLI
+
+**Goal:** Populate the `students` table from the institution's zip archives of student photos.
+
+**Zip file inventory** (all in `Prototype/backend/data/`):
+
+| File | Students | Structure | Status |
+|---|---|---|---|
+| `2022 LE Photos.zip` | 72 | flat: `2022 LE Photos/ROLLNO.jpg` | Ready |
+| `2022.zip` | ~500 | Contains RAR files — **cannot process directly** | Manual extraction needed |
+| `2023 Students Photos for WINGS AI.zip` | ~635 | `2023 students photos/BRANCH/ROLLNO.jpg` | Ready |
+| `2024 Batch Photos for WINGS AI (2).zip` | ~704 | `2024 Batch Photos/BRANCH/ROLLNO.jpg` | Ready |
+| `2025 Photos for WINGS AI (1).zip` | ~709 | `Uploaded Copy/25_DEPT_Photos/ROLLNO.jpg` | Ready |
+
+**`2022.zip` issue:** The zip contains `.rar` archives (one per department/section), not individual image files. Python's `zipfile` module cannot open RAR format. To enroll the 2022 batch: extract the zip, then extract each RAR manually (using `unrar` or 7-zip), and place the resulting image folders in `Prototype/backend/data/2022_extracted/`. Then re-run the CLI pointing at that folder or a re-zipped version.
+
+**CLI usage:**
+```bash
+cd Database
+python enroll_students.py \
+  --zip "../Prototype/backend/data/2023 Students Photos for WINGS AI.zip" \
+  --zip "../Prototype/backend/data/2024 Batch Photos for WINGS AI (2).zip" \
+  --zip "../Prototype/backend/data/2025 Photos for WINGS AI (1).zip" \
+  --zip "../Prototype/backend/data/2022 LE Photos.zip" \
+  [--names names.csv]     # optional: CSV with roll_no,name columns
+  [--db-url postgresql://...]  # or set DATABASE_URL env var
+  [--dry-run]             # report what would happen without writing to DB
+```
+
+**Roll number → class mapping:**
+- `roll_no[:2]` = batch year suffix (23 → 2023)
+- `roll_no[6]` = section letter (A, B, C…)
+- `roll_no[7:9]` = dept code: 05=CSE, 04=ECE, 02=EEE, 12=IT, 66=AIML
+- Year computed as `current_year − batch_year + 1`, clamped 1–4
+
+**Design:**
+- Reads zips entirely in-memory — no temp files written to disk
+- `INSERT ... ON CONFLICT (roll_no) DO NOTHING` — safe to re-run
+- `student_name` populated from `--names` CSV if provided; NULL otherwise
+- Reports: total photos / enrolled / skipped (already exists) / no-face-detected
+
+| # | Task | Status |
+|---|---|---|
+| 2a.1 | Write `Database/enroll_students.py` | Done (2026-04-04) |
+| 2a.2 | Run enrollment on all ready zip files | Pending |
+| 2a.3 | Enroll 2022 batch after manual RAR extraction | Pending (manual step) |
+
+---
+
+### Phase 2b — Missing Core APIs
+
+| # | Endpoint | Notes | Status |
+|---|---|---|---|
+| 2b.1 | `POST /api/v2/admin/enroll-student` | Upload image → extract embedding → insert student. Requires admin role (Phase 3.1 first) | Pending |
+| 2b.2 | `POST /api/v2/admin/enroll-faculty` | Same for faculty | Pending |
+| 2b.3 | `POST/GET/DELETE /api/v2/admin/assignments` | Timetable CRUD | Pending |
+| 2b.4 | `GET /api/v2/attendance/percentage` | Per-subject % for a student (attended / total_sessions) | Pending |
+| 2b.5 | `GET /api/v2/sessions/history` | Past sessions list for faculty | Pending |
+
+---
 
 ### Phase 3 — Security Hardening
-- Replace `localStorage` JWT storage with HttpOnly cookies + `/api/v2/auth/logout` endpoint
-- Replace in-memory rate limiter with Redis-backed limiter
-- Add admin role to JWT and guard enrollment/timetable endpoints
+
+**Priority note:** Phase 3.1 (admin role) must happen before Phase 2b APIs are built — they need the role guard. Phase 3.2 + 3.3 should be done before any real-user deployment.
+
+| # | Task | Notes | Status |
+|---|---|---|---|
+| 3.1 | Admin role in JWT | Add `role` claim to token; guard all `/api/v2/admin/*` routes with role check | Pending |
+| 3.2 | HttpOnly cookies | Replace `localStorage` JWT with `Set-Cookie` + `/api/v2/auth/logout`. **XSS risk** — any frontend vulnerability leaks all tokens from localStorage | Pending |
+| 3.3 | Redis rate limiter | Replace `rate_limiter.py` (process-local dict). Render runs multiple instances — each has its own counter, making the current limiter trivially bypassed by routing requests across instances | Pending |
+
+---
 
 ### Phase 4 — Production Readiness
-- End-to-end pytest suite for all V2 endpoints
-- Load testing with Locust (target: 500 concurrent students)
-- Structured JSON logging on all endpoints
-- Startup validation for critical env vars (`JWT_SECRET`, `DATABASE_URL`)
+
+| # | Task | Notes | Status |
+|---|---|---|---|
+| 4.1 | Startup validation | Fail fast on boot if `JWT_SECRET` or `DATABASE_URL` missing — crash immediately, not mid-request | Pending |
+| 4.2 | Structured JSON logging | Replace all `print()` with structured logger; every endpoint logs roll_no + latency + outcome | Pending |
+| 4.3 | Threshold calibration | After real enrollment: log genuine-pair scores, set threshold at `mean − 2 std dev`. Current 0.50 is conservative — push upward once data is available | Pending |
+| 4.4 | pytest suite | Full V2 endpoint coverage — auth, session, attendance, edge cases (wrong class, duplicate mark, ended session) | Pending |
+| 4.5 | Locust load test | Target: 500 concurrent students marking attendance simultaneously | Pending |
+
+---
 
 ### Phase 5 — UX Completions
-- Faculty name display on dashboards (blocked on Phase 1 schema change)
-- Per-subject attendance percentage with risk indicator (< 75%)
-- Live attendance count on faculty dashboard during active session
-- Admin manual override for attendance
+
+| # | Task | Notes | Status |
+|---|---|---|---|
+| 5.1 | Names on dashboards | Show `student_name` / `faculty_name` on dashboards. Blocked on Phase 1.3/1.4 schema columns | Pending |
+| 5.2 | Attendance % with risk indicator | Per-subject percentage with `< 75%` flagged red on student dashboard | Pending |
+| 5.3 | Live attendance count | Faculty dashboard updates count during active session (polling or SSE) | Pending |
+| 5.4 | Admin manual override | Faculty/admin can manually add or remove an attendance record | Pending |
+
+---
 
 ### Phase 2 — ArcFace Migration (**COMPLETE** — 2026-04-01)
 
-**Architecture shift:** Browser now captures a raw JPEG frame and sends it to the backend. Backend runs InsightFace buffalo_l server-side, extracts 512-dim embedding, discards the image immediately. No photo is stored at any point.
+**Architecture shift:** Browser captures raw JPEG → sent to backend → InsightFace buffalo_l extracts 512-dim ArcFace embedding → image discarded immediately. No photo stored at any point.
 
-**Approved 12-step plan — final status:**
-
-| Step | Description | Status |
+| Step | Description | Commit |
 |------|-------------|--------|
-| 1 | Add `insightface`, `onnxruntime`, `opencv-python-headless`, `python-multipart` to `requirements.txt` | Done (6463809) |
-| 2 | Create `app/services/face_service.py` — InsightFace singleton + `extract_embedding(image_bytes)` | Done (b102b95) |
-| 3 | Alembic migration: `vector(128)` → `vector(512)` + rebuild HNSW indexes; update `schema.sql` | Done (812b04d) |
-| 4 | Update `SIMILARITY_THRESHOLD` → `ARCFACE_SIMILARITY_THRESHOLD = 0.50` in both services | Done (3d2e3b3) |
-| 5 | Update `auth_v2.py`: accept `UploadFile` image instead of `List[float]` embedding | Done (2bedc04) |
-| 6 | Update `attendance_v2.py`: accept `UploadFile` image + `Form` session_id | Done (b385c54) |
-| 7 | Update `script.js`: remove `loadFaceApiModels()` + `getFaceEmbedding()`; add `captureFrameAsBlob()` | Done (ba51bfa) |
-| 8 | Update `api-v2.js`: send `FormData` instead of JSON for login and attendance | Done (74d1be7) |
-| 9 | Update `login_v2.html` and `mark_attendance_v2.html`: remove face-api.min.js | Done (2c456df) |
-| 10 | Update ORM models: `Vector(128)` → `Vector(512)` | Done (2f39309) |
-| 11 | Update `populate_students.py`: replace `face_recognition` with InsightFace buffalo_l | Done (5ab814a) |
-| 12 | Update CLAUDE.md | Done |
+| 1 | Add `insightface`, `onnxruntime`, `opencv-python-headless`, `python-multipart` to `requirements.txt` | 6463809 |
+| 2 | Create `app/services/face_service.py` — InsightFace singleton + `extract_embedding(image_bytes)` | b102b95 |
+| 3 | Alembic migration: `vector(128)` → `vector(512)` + rebuild HNSW indexes; update `schema.sql` | 812b04d |
+| 4 | Update `SIMILARITY_THRESHOLD` → `ARCFACE_SIMILARITY_THRESHOLD = 0.50` in both services | 3d2e3b3 |
+| 5 | `auth_v2.py`: accept `UploadFile` image instead of `List[float]` embedding | 2bedc04 |
+| 6 | `attendance_v2.py`: accept `UploadFile` image + `Form` session_id | b385c54 |
+| 7 | `script.js`: remove `loadFaceApiModels()` + `getFaceEmbedding()`; add `captureFrameAsBlob()` | ba51bfa |
+| 8 | `api-v2.js`: `loginWithFaceV2` and `markAttendanceV2` send `FormData` instead of JSON | 74d1be7 |
+| 9 | `login_v2.html` and `mark_attendance_v2.html`: removed face-api.min.js `<script>` tags | 2c456df |
+| 10 | ORM models: `Vector(128)` → `Vector(512)` | 2f39309 |
+| 11 | `populate_students.py`: replaced `face_recognition` with InsightFace buffalo_l | 5ab814a |
+| 12 | CLAUDE.md updated | 2326034 |
 
-**Note — manual install required before running backend:** Packages in `requirements.txt` must be installed manually (no network in dev environment):
-```bash
-cd Prototype/backend && source venv/bin/activate
-pip install insightface onnxruntime opencv-python-headless python-multipart
-```
-
-**Threshold note:** `ARCFACE_SIMILARITY_THRESHOLD = 0.50` — marked for calibration after real enrollment testing. InsightFace buffalo_l genuine pairs typically score 0.50–0.80 cosine similarity; 0.50 is conservative and should be tuned upward once real data is available.
+**Threshold note:** `ARCFACE_SIMILARITY_THRESHOLD = 0.50` — conservative default. Calibrate upward after real enrollment testing (Phase 4.3). Genuine pairs with buffalo_l typically score 0.55–0.80.
 
 ---
 
@@ -276,10 +356,12 @@ pip install insightface onnxruntime opencv-python-headless python-multipart
 
 3. **One bug or feature at a time. Never batch.** Complete, test, and commit one thing before starting the next. Do not group multiple fixes into one pass.
 
-4. **The ArcFace migration is now explicitly started (2026-03-30).** All face recognition code is in scope for modification per the approved 12-step plan in Section 6. Follow the plan step by step — do not deviate from the approved approach without user confirmation.
+4. **Before marking any deletion complete, grep the entire codebase.** Check for every import, `__init__.py` re-export, and string reference to the deleted symbol. Do not commit until the grep is clean.
 
-5. **Before marking any deletion complete, grep the entire codebase.** Check for every import, `__init__.py` re-export, and string reference to the deleted symbol. Do not commit until the grep is clean.
+5. **After every database migration, immediately verify the schema change on the live DB.** Query the actual column types and indexes — do not rely on Alembic's exit code alone.
 
-6. **After every database migration, immediately verify the schema change on the live DB.** Query the actual column types and indexes — do not rely on Alembic's exit code alone.
+6. **Follow the execution order in Section 6.** Do not start Phase 2b APIs before Phase 3.1 (admin role) is in place. Do not deploy to real users before Phase 3.2 (HttpOnly cookies) is done.
 
-7. **After completing each phase, append a summary to `docs/refactoring-log.md`.** Record what changed, why, and the commit hash(es).
+7. **Proactively flag issues, gaps, and better approaches.** When you notice something wrong, incomplete, or improvable — say it immediately without waiting to be asked. Act as a collaborator, not just an executor.
+
+8. **Do not change `ARCFACE_SIMILARITY_THRESHOLD` without real enrollment data.** 0.50 is the calibration baseline. Threshold changes require genuine-pair score distribution data from Phase 4.3.

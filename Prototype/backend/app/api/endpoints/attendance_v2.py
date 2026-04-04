@@ -1,7 +1,10 @@
 # app/api/endpoints/attendance_v2.py
 """Attendance endpoints using new schema"""
+import logging
 from fastapi import APIRouter, Depends, HTTPException, status, Request, UploadFile, File, Form
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 from typing import Optional
 from datetime import date
 
@@ -76,13 +79,14 @@ async def mark_attendance(
     try:
         roll_no = current_user.get("sub")
         attendance = attendance_service_new.mark_attendance(db, roll_no, session_id)
-
+        logger.info("attendance_marked", extra={"roll_no": roll_no, "session_id": session_id})
         return {
             "message": "Attendance marked successfully",
             "attendance_id": attendance["attendance_id"],
             "marked_at": str(attendance["marked_at"])
         }
     except ValueError as e:
+        logger.warning("attendance_duplicate", extra={"roll_no": current_user.get("sub"), "session_id": session_id})
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(e)

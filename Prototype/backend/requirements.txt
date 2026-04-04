@@ -13,3 +13,4 @@ insightface
 onnxruntime
 opencv-python-headless
 redis==7.4.0
+python-json-logger==4.1.0

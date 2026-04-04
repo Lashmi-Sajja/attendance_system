@@ -1,5 +1,6 @@
 # app/api/endpoints/auth_v2.py
 """Authentication endpoints using new schema (students/faculty tables)"""
+import logging
 from datetime import timedelta
 from fastapi import APIRouter, Depends, HTTPException, status, Request, UploadFile, File
 from fastapi.responses import JSONResponse
@@ -10,6 +11,8 @@ from app.core.security import create_access_token, ACCESS_TOKEN_EXPIRE_MINUTES
 from app.middleware.rate_limiter import rate_limiter
 from app.services import student_service, faculty_service, face_service
 from app.config import COOKIE_SECURE
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -70,6 +73,7 @@ async def login_with_face(
             },
             expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
         )
+        logger.info("login_success", extra={"user_id": str(faculty["faculty_id"]), "role": role})
         response = JSONResponse({
             "user_id": str(faculty["faculty_id"]),
             "user_type": role,
@@ -91,6 +95,7 @@ async def login_with_face(
             },
             expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
         )
+        logger.info("login_success", extra={"user_id": student["roll_no"], "role": "student"})
         response = JSONResponse({
             "user_id": student["roll_no"],
             "user_type": "student",
@@ -99,6 +104,7 @@ async def login_with_face(
         _set_auth_cookie(response, token)
         return response
 
+    logger.warning("login_failed", extra={"reason": "face_not_recognized"})
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Face not recognized. Please enroll first."

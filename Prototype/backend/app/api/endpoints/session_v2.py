@@ -1,7 +1,10 @@
 # app/api/endpoints/session_v2.py
 """Session management endpoints using new schema"""
+import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 from pydantic import BaseModel
 from typing import List, Optional
 
@@ -34,6 +37,11 @@ async def start_session(
     
     try:
         session = session_service_new.start_session(db, request_data.assign_id)
+        logger.info("session_started", extra={
+            "faculty_id": current_user.get("sub"),
+            "assign_id": request_data.assign_id,
+            "session_id": session["session_id"],
+        })
         return {
             "session_id": session["session_id"],
             "started_at": str(session["started_at"]),
@@ -59,13 +67,14 @@ async def end_session(
         )
     
     success = session_service_new.end_session(db, session_id)
-    
+
     if not success:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Session not found or already ended"
         )
-    
+
+    logger.info("session_ended", extra={"faculty_id": current_user.get("sub"), "session_id": session_id})
     return {"message": "Session ended successfully"}
 
 @router.get("/active")

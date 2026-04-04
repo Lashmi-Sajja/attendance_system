@@ -222,9 +222,9 @@ Phase 1 (architecture cleanup)
 | # | Task | Status |
 |---|---|---|
 | 1.1 | ~~Delete all V1 endpoints, models, services, frontend pages~~ | Done (2026-03-30) |
-| 1.2 | Drop ORM models — delete all 8 files in `app/models/` | Done (2026-04-04) |
-| 1.3 | Add `student_name VARCHAR(100)` nullable to `students` table | Done (2026-04-04) |
-| 1.4 | Add `faculty_name VARCHAR(100)` nullable to `faculty` table | Done (2026-04-04) |
+| 1.2 | Drop ORM models — delete all 8 files in `app/models/` | Done (`d1b5203`) |
+| 1.3 | Add `student_name VARCHAR(100)` nullable to `students` table | Done (`601005b`) |
+| 1.4 | Add `faculty_name VARCHAR(100)` nullable to `faculty` table | Done (`601005b`) |
 | 1.5 | ~~Fix HNSW indexes missing from Alembic migration~~ | Done — indexes were already present in `migrate_to_prod_schema.py` (lines 105, 108); the "missing" note was incorrect |
 
 ---

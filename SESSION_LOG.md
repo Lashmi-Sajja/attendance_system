@@ -127,10 +127,14 @@ pip install insightface onnxruntime opencv-python-headless python-multipart
 | Redis rate limiter urgency | In-memory limiter silently fails on Render multi-instance deployments. Bundled with Phase 3 — not optional. |
 
 ### Phase 1 Cleanup Completed
-- Deleted all 8 ORM model files from `app/models/` (zero imports — confirmed by grep before deletion)
-- Added `student_name VARCHAR(100)` nullable to `students` table via Alembic migration
-- Added `faculty_name VARCHAR(100)` nullable to `faculty` table via Alembic migration
-- Updated `schema.sql` to match
+
+| Step | Commit | What |
+|---|---|---|
+| Drop ORM models | `d1b5203` | Deleted all 8 files from `app/models/`; fixed `alembic/env.py` (`Base.metadata` → `None`); deleted `enroll_from_zip.py` and `create_dummy_timetable.py` (V1 legacy scripts importing deleted models). App imports cleanly confirmed. |
+| Fix .gitignore + untrack binaries | `6a98d59` | Added `*.rar`, `Prototype/backend/data/`, `memory/` to `.gitignore`; removed all zip/rar photo archives and Claude memory files from git tracking |
+| Add name columns | `601005b` | Alembic migration `add_name_columns.py`: `student_name VARCHAR(100)` nullable on `students`, `faculty_name VARCHAR(100)` nullable on `faculty`; `schema.sql` updated; corrected false "HNSW indexes missing" note — indexes were already present in `migrate_to_prod_schema.py` |
+
+**Next task (not yet started):** Write `Database/enroll_students.py` — the student enrollment CLI (Phase 2a)
 
 ### Full Project Plan Established
 See Section 6 in CLAUDE.md for the complete phase-by-phase plan with execution order, status tracking, and notes. Replaces the previous informal pending-work list.
@@ -151,7 +155,7 @@ See Section 6 in CLAUDE.md for the complete phase-by-phase plan with execution o
 | Phase 0 — Critical bug fixes | **Complete** |
 | Phase 1 — Architecture cleanup (V1 deletion, ORM drop, name columns, HNSW fix) | **Mostly complete** — HNSW Alembic fix pending |
 | Phase 2 — ArcFace migration (face-api.js → InsightFace buffalo_l, 128→512 dim) | **Complete (2026-04-01)** |
-| Phase 2a — Student enrollment CLI | **In progress (2026-04-04)** |
+| Phase 2a — Student enrollment CLI | **Not started** — CLI not yet written |
 | Phase 2b — Missing core APIs (enrollment API, timetable, attendance %, session history) | Not started |
 | Phase 3 — Security hardening (admin role → HttpOnly cookies → Redis rate limiter) | Not started |
 | Phase 4 — Production readiness (startup validation, logging, threshold calibration, tests, load test) | Not started |

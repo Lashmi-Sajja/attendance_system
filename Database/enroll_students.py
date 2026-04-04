@@ -1,27 +1,27 @@
 #!/usr/bin/env python3
 """
-Student enrollment CLI — reads zip archives of student photos, extracts ArcFace
+Student enrollment CLI — walks the extracted/ photo folders, extracts ArcFace
 embeddings using InsightFace buffalo_l, and populates the students table.
 
 Usage:
     python enroll_students.py \
-        --zip "../Prototype/backend/data/2023 Students Photos for WINGS AI.zip" \
-        --zip "../Prototype/backend/data/2024 Batch Photos for WINGS AI (2).zip" \
-        --zip "../Prototype/backend/data/2025 Photos for WINGS AI (1).zip" \
-        --zip "../Prototype/backend/data/2022 LE Photos.zip" \
+        --dir "../Prototype/backend/data/extracted" \
         [--db-url postgresql://user:pass@host/db] \
         [--dry-run]
 
 DATABASE_URL env var (or .env file) is used when --db-url is not provided.
 
-student_name is left NULL — backfill with a CSV later when names are available.
+Notes:
+  - section is set to 'TBD' for all students — backfill when section data is available.
+  - student_name is left NULL — backfill with a CSV later.
+  - 2022 filenames are messy (e.g. 22WH1A0502_PHOTO.jpg) — roll number is
+    extracted from the first 10 characters of the stem.
+  - Safe to re-run: ON CONFLICT DO NOTHING skips already-enrolled students.
 """
 
 import argparse
-import io
 import os
 import sys
-import zipfile
 from pathlib import Path
 
 import cv2
@@ -54,8 +54,11 @@ DEPT_MAP = {
     "66": "AIML",
 }
 
+# Placeholder section used for all students until real section data is provided
+SECTION_PLACEHOLDER = "TBD"
+
 # ---------------------------------------------------------------------------
-# InsightFace singleton (no lock needed — CLI is single-threaded)
+# InsightFace singleton (CLI is single-threaded — no lock needed)
 # ---------------------------------------------------------------------------
 _face_app: FaceAnalysis | None = None
 
@@ -71,13 +74,12 @@ def _get_face_app() -> FaceAnalysis:
     return _face_app
 
 
-def extract_embedding_from_bytes(image_bytes: bytes) -> list[float] | None:
+def extract_embedding_from_path(image_path: Path) -> list[float] | None:
     """
-    Decode image bytes, detect the largest face, return its 512-dim embedding.
-    Returns None (and prints a warning) if no face is detected or decode fails.
+    Read image from disk, detect the largest face, return its 512-dim embedding.
+    Returns None if the image can't be decoded or no face is detected.
     """
-    nparr = np.frombuffer(image_bytes, np.uint8)
-    img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+    img = cv2.imread(str(image_path))
     if img is None:
         return None
 
@@ -93,14 +95,33 @@ def extract_embedding_from_bytes(image_bytes: bytes) -> list[float] | None:
 # ---------------------------------------------------------------------------
 # Roll-number parsing
 # ---------------------------------------------------------------------------
-def extract_class_info(roll_no: str) -> tuple[int, str, int, str] | None:
+def parse_roll_no(file_stem: str) -> str:
     """
-    Parse batch_year, department, year, section from a roll number.
+    Extract the roll number from a filename stem.
 
-    Roll number format: YYWHxADDNN  (e.g. 23WH1A0501)
-      [:2]  — batch year suffix (23 → 2023)
-      [6]   — section letter (A, B, C…)
-      [7:9] — dept code (05=CSE, 04=ECE, 02=EEE, 12=IT, 66=AIML)
+    Clean files  : '23WH1A0501'       → '23WH1A0501'
+    Messy 2022   : '22WH1A0502_PHOTO' → '22WH1A0502'
+                   '22wh1a0503-photo_' → '22WH1A0503'
+                   '22WH1A0505 - photo' → '22WH1A0505'
+
+    Always take the first 10 characters (uppercased) — the roll number is
+    always exactly 10 characters and always at the start of the filename.
+    """
+    return file_stem.strip()[:10].upper()
+
+
+def extract_class_info(roll_no: str) -> tuple[int, str, int] | None:
+    """
+    Parse (batch_year, department, year) from a roll number.
+
+    Roll number format: YYWHxSDDNN  (e.g. 23WH1A0501)
+      [:2]  — batch year suffix  (23 → 2023)
+      [6:8] — dept code          (05=CSE, 04=ECE, 02=EEE, 12=IT, 66=AIML)
+
+    Section is NOT parsed here — it will be set to SECTION_PLACEHOLDER ('TBD')
+    and backfilled later when the user provides section data.
+
+    Returns None for filenames that are not valid roll numbers.
     """
     if len(roll_no) < 10:
         return None
@@ -112,8 +133,7 @@ def extract_class_info(roll_no: str) -> tuple[int, str, int, str] | None:
     except ValueError:
         return None
 
-    section = roll_no[6].upper()
-    dept_code = roll_no[7:9]
+    dept_code = roll_no[6:8]
     department = DEPT_MAP.get(dept_code)
     if department is None:
         return None
@@ -121,16 +141,16 @@ def extract_class_info(roll_no: str) -> tuple[int, str, int, str] | None:
     current_year = 2026
     year = max(1, min(4, current_year - batch_year + 1))
 
-    return batch_year, department, year, section
+    return batch_year, department, year
 
 
 # ---------------------------------------------------------------------------
 # Database helpers
 # ---------------------------------------------------------------------------
-def get_or_create_class(cur, batch_year: int, department: str, year: int, section: str) -> int:
+def get_or_create_class(cur, batch_year: int, department: str, year: int) -> int:
     """
-    Atomically get or create a class row. Returns class_id.
-    Uses INSERT ... ON CONFLICT DO NOTHING then SELECT to avoid TOCTOU race.
+    Atomically get or create a class row with section='TBD'.
+    INSERT ... ON CONFLICT DO NOTHING then SELECT avoids TOCTOU race.
     """
     cur.execute(
         """
@@ -138,21 +158,16 @@ def get_or_create_class(cur, batch_year: int, department: str, year: int, sectio
         VALUES (%s, %s, %s, %s)
         ON CONFLICT ON CONSTRAINT unique_class DO NOTHING
         """,
-        (batch_year, department, year, section),
+        (batch_year, department, year, SECTION_PLACEHOLDER),
     )
     cur.execute(
         """
         SELECT class_id FROM classes
         WHERE batch_year=%s AND department=%s AND year=%s AND section=%s
         """,
-        (batch_year, department, year, section),
+        (batch_year, department, year, SECTION_PLACEHOLDER),
     )
     return cur.fetchone()[0]
-
-
-def student_exists(cur, roll_no: str) -> bool:
-    cur.execute("SELECT 1 FROM students WHERE roll_no=%s", (roll_no,))
-    return cur.fetchone() is not None
 
 
 def insert_student(cur, roll_no: str, class_id: int, embedding: list[float]) -> bool:
@@ -174,100 +189,70 @@ def insert_student(cur, roll_no: str, class_id: int, embedding: list[float]) -> 
 # ---------------------------------------------------------------------------
 # Core enrollment logic
 # ---------------------------------------------------------------------------
-def process_zip(
-    zip_path: str,
+def process_directory(
+    dir_path: Path,
     conn,
     dry_run: bool,
     no_face_log: list[str],
 ) -> dict:
     """
-    Process a single zip file. Returns counts dict.
-    Skips the 2022 RAR-containing zip automatically.
+    Recursively walk dir_path, process all image files, enroll valid students.
+    Returns counts dict.
     """
     counts = {"total": 0, "enrolled": 0, "skipped_exists": 0, "no_face": 0, "error": 0}
-    zip_name = Path(zip_path).name
-
-    # Skip the 2022.zip that contains RAR archives
-    if zip_name == "2022.zip":
-        print(f"[SKIP] {zip_name} — contains RAR archives, cannot process directly.")
-        print("       Extract the RARs manually and re-run on the resulting folder or re-zipped images.\n")
-        return counts
 
     print(f"{'='*60}")
-    print(f"Processing: {zip_name}")
+    print(f"Scanning: {dir_path}")
     print(f"{'='*60}")
 
-    try:
-        zf = zipfile.ZipFile(zip_path, "r")
-    except zipfile.BadZipFile as e:
-        print(f"[ERROR] Cannot open zip: {e}\n")
-        counts["error"] += 1
-        return counts
+    image_files = [
+        p for p in sorted(dir_path.rglob("*"))
+        if p.is_file() and p.suffix.lower() in VALID_EXTENSIONS
+    ]
+    print(f"Found {len(image_files)} image files.\n")
 
-    with zf:
-        entries = [
-            name for name in zf.namelist()
-            if Path(name).suffix.lower() in VALID_EXTENSIONS
-        ]
+    for img_path in image_files:
+        roll_no = parse_roll_no(img_path.stem)
 
-        for entry in entries:
-            stem = Path(entry).stem.upper().strip()
-            roll_no = stem
+        class_info = extract_class_info(roll_no)
+        if class_info is None:
+            # Not a recognisable roll number — skip silently
+            continue
 
-            class_info = extract_class_info(roll_no)
-            if class_info is None:
-                # Not a roll-number filename — silently skip (folder names, misc files)
-                continue
+        counts["total"] += 1
+        batch_year, department, year = class_info
 
-            counts["total"] += 1
-            batch_year, department, year, section = class_info
+        # Extract embedding from disk image
+        embedding = extract_embedding_from_path(img_path)
+        if embedding is None:
+            print(f"  [NO FACE] {roll_no}  ({img_path.name})")
+            counts["no_face"] += 1
+            no_face_log.append(f"{roll_no}\t{img_path.parent.name}\t{img_path.name}")
+            continue
 
-            # Read image bytes in-memory — never touch disk
-            try:
-                image_bytes = zf.read(entry)
-            except Exception as e:
-                print(f"  [ERROR] {roll_no}: could not read from zip — {e}")
-                counts["error"] += 1
-                continue
+        if dry_run:
+            print(f"  [DRY-RUN] {roll_no} — {department} year {year} — embedding OK")
+            counts["enrolled"] += 1
+            continue
 
-            # Extract embedding
-            embedding = extract_embedding_from_bytes(image_bytes)
-            if embedding is None:
-                print(f"  [NO FACE] {roll_no}")
-                counts["no_face"] += 1
-                no_face_log.append(f"{roll_no}\t{zip_name}\t{entry}")
-                continue
+        # Write to DB
+        cur = conn.cursor()
+        try:
+            class_id = get_or_create_class(cur, batch_year, department, year)
+            inserted = insert_student(cur, roll_no, class_id, embedding)
+            conn.commit()
 
-            if dry_run:
-                print(f"  [DRY-RUN] {roll_no} — {department} year {year} section {section} — embedding OK")
+            if inserted:
+                print(f"  [OK] {roll_no} — {department} year {year}")
                 counts["enrolled"] += 1
-                continue
+            else:
+                print(f"  [EXISTS] {roll_no}")
+                counts["skipped_exists"] += 1
 
-            # Write to DB
-            cur = conn.cursor()
-            try:
-                if student_exists(cur, roll_no):
-                    print(f"  [EXISTS] {roll_no}")
-                    counts["skipped_exists"] += 1
-                    conn.rollback()
-                    continue
-
-                class_id = get_or_create_class(cur, batch_year, department, year, section)
-                inserted = insert_student(cur, roll_no, class_id, embedding)
-                conn.commit()
-
-                if inserted:
-                    print(f"  [OK] {roll_no} — {department} year {year} section {section}")
-                    counts["enrolled"] += 1
-                else:
-                    # ON CONFLICT caught a race — row already existed
-                    print(f"  [EXISTS] {roll_no}")
-                    counts["skipped_exists"] += 1
-
-            except Exception as e:
-                print(f"  [ERROR] {roll_no}: {e}")
-                conn.rollback()
-                counts["error"] += 1
+        except Exception as e:
+            print(f"  [ERROR] {roll_no}: {e}")
+            conn.rollback()
+            counts["error"] += 1
 
     print()
     return counts
@@ -278,15 +263,15 @@ def process_zip(
 # ---------------------------------------------------------------------------
 def main():
     parser = argparse.ArgumentParser(
-        description="Enroll students from zip archives into the attendance DB."
+        description="Enroll students from extracted photo folders into the attendance DB."
     )
     parser.add_argument(
-        "--zip",
-        dest="zips",
+        "--dir",
+        dest="dirs",
         action="append",
         required=True,
         metavar="PATH",
-        help="Path to a student photos zip file. Repeat for multiple zips.",
+        help="Path to a folder of student photos (searched recursively). Repeat for multiple folders.",
     )
     parser.add_argument(
         "--db-url",
@@ -323,8 +308,12 @@ def main():
     totals = {"total": 0, "enrolled": 0, "skipped_exists": 0, "no_face": 0, "error": 0}
     no_face_log: list[str] = []
 
-    for zip_path in args.zips:
-        counts = process_zip(zip_path, conn, args.dry_run, no_face_log)
+    for d in args.dirs:
+        dir_path = Path(d)
+        if not dir_path.is_dir():
+            print(f"[SKIP] {d} — not a directory or does not exist.")
+            continue
+        counts = process_directory(dir_path, conn, args.dry_run, no_face_log)
         for key in totals:
             totals[key] += counts[key]
 
@@ -335,7 +324,7 @@ def main():
     if no_face_log:
         report_path = Path(__file__).parent / "no_face.txt"
         with open(report_path, "w") as f:
-            f.write("roll_no\tzip_file\tzip_entry\n")
+            f.write("roll_no\tfolder\tfilename\n")
             f.write("\n".join(no_face_log))
             f.write("\n")
         print(f"No-face report written to: {report_path}")
@@ -344,14 +333,14 @@ def main():
     print("=" * 60)
     print("SUMMARY")
     print("=" * 60)
-    print(f"  Total photos found:   {totals['total']}")
+    print(f"  Total photos processed: {totals['total']}")
     if args.dry_run:
-        print(f"  Face detected:        {totals['enrolled']}")
+        print(f"  Face detected:          {totals['enrolled']}")
     else:
-        print(f"  Enrolled (new):       {totals['enrolled']}")
-        print(f"  Skipped (existed):    {totals['skipped_exists']}")
-    print(f"  No face detected:     {totals['no_face']}")
-    print(f"  Errors:               {totals['error']}")
+        print(f"  Enrolled (new):         {totals['enrolled']}")
+        print(f"  Skipped (existed):      {totals['skipped_exists']}")
+    print(f"  No face detected:       {totals['no_face']}")
+    print(f"  Errors:                 {totals['error']}")
     print("=" * 60)
 
     if args.dry_run:

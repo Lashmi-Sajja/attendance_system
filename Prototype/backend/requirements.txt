@@ -12,3 +12,4 @@ python-multipart
 insightface
 onnxruntime
 opencv-python-headless
+redis==7.4.0

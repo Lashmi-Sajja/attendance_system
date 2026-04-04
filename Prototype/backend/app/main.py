@@ -1,7 +1,7 @@
 # app/main.py
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.endpoints import auth_v2, session_v2, attendance_v2
+from app.api.endpoints import auth_v2, session_v2, attendance_v2, admin_v2
 from app.config import FRONTEND_URL
 
 app = FastAPI(title="Attendance System API", version="2.0")
@@ -30,6 +30,7 @@ app.add_middleware(
 app.include_router(auth_v2.router, prefix="/api/v2/auth", tags=["auth-v2"])
 app.include_router(session_v2.router, prefix="/api/v2/sessions", tags=["sessions-v2"])
 app.include_router(attendance_v2.router, prefix="/api/v2/attendance", tags=["attendance-v2"])
+app.include_router(admin_v2.router, prefix="/api/v2/admin", tags=["admin-v2"])
 
 @app.get("/")
 def read_root():

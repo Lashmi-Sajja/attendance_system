@@ -25,6 +25,7 @@ CREATE TABLE faculty (
     faculty_face_embedding vector(512) NOT NULL,
     department VARCHAR(50) NOT NULL,
     faculty_name VARCHAR(100),
+    jntu_id VARCHAR(50) UNIQUE,
     is_admin BOOLEAN NOT NULL DEFAULT FALSE
 );
 

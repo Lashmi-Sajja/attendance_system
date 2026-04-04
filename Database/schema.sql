@@ -15,14 +15,16 @@ CREATE TABLE classes (
 CREATE TABLE students (
     roll_no VARCHAR(20) PRIMARY KEY,
     student_face_embedding vector(512) NOT NULL,
-    class_id INTEGER NOT NULL REFERENCES classes(class_id)
+    class_id INTEGER NOT NULL REFERENCES classes(class_id),
+    student_name VARCHAR(100)
 );
 
 -- 3. Faculty Table
 CREATE TABLE faculty (
     faculty_id SERIAL PRIMARY KEY,
     faculty_face_embedding vector(512) NOT NULL,
-    department VARCHAR(50) NOT NULL
+    department VARCHAR(50) NOT NULL,
+    faculty_name VARCHAR(100)
 );
 
 -- 4. Subjects Table

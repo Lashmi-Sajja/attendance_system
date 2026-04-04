@@ -225,7 +225,7 @@ Phase 1 (architecture cleanup)
 | 1.2 | Drop ORM models — delete all 8 files in `app/models/` | Done (2026-04-04) |
 | 1.3 | Add `student_name VARCHAR(100)` nullable to `students` table | Done (2026-04-04) |
 | 1.4 | Add `faculty_name VARCHAR(100)` nullable to `faculty` table | Done (2026-04-04) |
-| 1.5 | Fix HNSW indexes missing from Alembic migration (`migrate_to_prod_schema.py`) | Pending |
+| 1.5 | ~~Fix HNSW indexes missing from Alembic migration~~ | Done — indexes were already present in `migrate_to_prod_schema.py` (lines 105, 108); the "missing" note was incorrect |
 
 ---
 

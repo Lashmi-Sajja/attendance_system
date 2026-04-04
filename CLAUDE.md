@@ -229,52 +229,40 @@ Phase 1 (architecture cleanup)
 
 ---
 
-### Phase 2a — Student Enrollment CLI
+### Phase 2a — Student Enrollment CLI ✓ COMPLETE (2026-04-04)
 
-**Goal:** Populate the `students` table from the institution's zip archives of student photos.
-
-**Zip file inventory** (all in `Prototype/backend/data/`):
-
-| File | Students | Structure | Status |
-|---|---|---|---|
-| `2022 LE Photos.zip` | 72 | flat: `2022 LE Photos/ROLLNO.jpg` | Ready |
-| `2022.zip` | ~500 | Contains RAR files — **cannot process directly** | Manual extraction needed |
-| `2023 Students Photos for WINGS AI.zip` | ~635 | `2023 students photos/BRANCH/ROLLNO.jpg` | Ready |
-| `2024 Batch Photos for WINGS AI (2).zip` | ~704 | `2024 Batch Photos/BRANCH/ROLLNO.jpg` | Ready |
-| `2025 Photos for WINGS AI (1).zip` | ~709 | `Uploaded Copy/25_DEPT_Photos/ROLLNO.jpg` | Ready |
-
-**`2022.zip` issue:** The zip contains `.rar` archives (one per department/section), not individual image files. Python's `zipfile` module cannot open RAR format. To enroll the 2022 batch: extract the zip, then extract each RAR manually (using `unrar` or 7-zip), and place the resulting image folders in `Prototype/backend/data/2022_extracted/`. Then re-run the CLI pointing at that folder or a re-zipped version.
+**Goal:** Populate the `students` table from extracted student photo folders.
 
 **CLI usage:**
 ```bash
 cd Database
+source ../Prototype/backend/venv/bin/activate
 python enroll_students.py \
-  --zip "../Prototype/backend/data/2023 Students Photos for WINGS AI.zip" \
-  --zip "../Prototype/backend/data/2024 Batch Photos for WINGS AI (2).zip" \
-  --zip "../Prototype/backend/data/2025 Photos for WINGS AI (1).zip" \
-  --zip "../Prototype/backend/data/2022 LE Photos.zip" \
-  [--names names.csv]     # optional: CSV with roll_no,name columns
-  [--db-url postgresql://...]  # or set DATABASE_URL env var
-  [--dry-run]             # report what would happen without writing to DB
+  --dir "../Prototype/backend/data/extracted" \
+  [--db-url postgresql://...]  # or set DATABASE_URL in .env
+  [--dry-run]
 ```
 
 **Roll number → class mapping:**
 - `roll_no[:2]` = batch year suffix (23 → 2023)
-- `roll_no[6]` = section letter (A, B, C…)
-- `roll_no[7:9]` = dept code: 05=CSE, 04=ECE, 02=EEE, 12=IT, 66=AIML
-- Year computed as `current_year − batch_year + 1`, clamped 1–4
+- `roll_no[6:8]` = dept code: 05=CSE, 04=ECE, 02=EEE, 12=IT, 66=AIML
+- Year computed as `current_year − batch_year`, clamped 1–4
+- Section set to `'TBD'` — backfill when section data is provided
 
-**Design:**
-- Reads zips entirely in-memory — no temp files written to disk
-- `INSERT ... ON CONFLICT (roll_no) DO NOTHING` — safe to re-run
-- `student_name` populated from `--names` CSV if provided; NULL otherwise
-- Reports: total photos / enrolled / skipped (already exists) / no-face-detected
+**Enrollment result (2026-04-04):**
+- 2495 photos scanned across all batches (2022 LE, 2022, 2023, 2024, 2025)
+- 2493 enrolled, 1 skipped (existed), 1 no-face detected (`23WH1A04A8` — needs better photo)
+
+**Pending:**
+- Backfill `student_name` when CSV with names is available
+- Backfill `section` in `classes` table when section data is provided (currently `'TBD'`)
+- Re-enroll `23WH1A04A8` with a better quality photo
 
 | # | Task | Status |
 |---|---|---|
-| 2a.1 | Write `Database/enroll_students.py` | Done (2026-04-04) |
-| 2a.2 | Run enrollment on all ready zip files | Pending |
-| 2a.3 | Enroll 2022 batch after manual RAR extraction | Pending (manual step) |
+| 2a.1 | Write `Database/enroll_students.py` | Done (`5fe5970`, refactored `5282c9d`) |
+| 2a.2 | Run enrollment on all photo folders | Done (2026-04-04) |
+| 2a.3 | Enroll 2022 batch | Done — RARs were pre-extracted to `extracted/2022/` |
 
 ---
 

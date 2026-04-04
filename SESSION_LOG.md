@@ -148,15 +148,44 @@ See Section 6 in CLAUDE.md for the complete phase-by-phase plan with execution o
 
 ---
 
+---
+
+## Session 6 — Phase 2a: Student Enrollment CLI
+**Date:** 2026-04-04
+
+### What Was Done
+
+Built and ran the student enrollment CLI end-to-end. All 2494 students enrolled into the DB.
+
+| Step | Commit | What |
+|---|---|---|
+| Initial CLI (zip-based) | `5fe5970` | Wrote `enroll_students.py` reading zip files in-memory. pgvector adapter registered explicitly. `no_face.txt` report added. |
+| Rewrite to folder-based | `5282c9d` | Switched from `--zip` to `--dir` after discovering all photos were already extracted to `Prototype/backend/data/extracted/`. Handles messy 2022 filenames by taking `stem[:10].upper()` as roll number. Fixed dept index bug (`[7:9]` → `[6:8]`). Section set to `'TBD'` placeholder — user will provide section data separately. |
+| Fix year calculation | `ff283ed` | `current_year - batch_year + 1` was overcounting by 1. Correct formula: `current_year - batch_year`. |
+
+### Enrollment Result
+- **2495** photos scanned across all batches (2022 LE, 2022, 2023, 2024, 2025)
+- **2493** newly enrolled
+- **1** skipped (already existed)
+- **1** no-face detected: `23WH1A04A8` (ECE) — needs a better photo to re-enroll
+- **0** errors
+
+### Pending from this phase
+- Backfill `student_name` when CSV is available
+- Backfill `section` in `classes` table when section mapping is provided (currently `'TBD'`)
+- Re-enroll `23WH1A04A8` with a better photo
+
+---
+
 ## Phase Status
 
 | Phase | Status |
 |-------|--------|
 | Phase 0 — Critical bug fixes | **Complete** |
-| Phase 1 — Architecture cleanup (V1 deletion, ORM drop, name columns, HNSW fix) | **Mostly complete** — HNSW Alembic fix pending |
+| Phase 1 — Architecture cleanup (V1 deletion, ORM drop, name columns, HNSW fix) | **Complete** |
 | Phase 2 — ArcFace migration (face-api.js → InsightFace buffalo_l, 128→512 dim) | **Complete (2026-04-01)** |
-| Phase 2a — Student enrollment CLI | **Not started** — CLI not yet written |
-| Phase 2b — Missing core APIs (enrollment API, timetable, attendance %, session history) | Not started |
+| Phase 2a — Student enrollment CLI | **Complete (2026-04-04)** — 2494 students enrolled |
+| Phase 2b — Missing core APIs (enrollment API, timetable, attendance %, session history) | Not started — requires Phase 3.1 first |
 | Phase 3 — Security hardening (admin role → HttpOnly cookies → Redis rate limiter) | Not started |
 | Phase 4 — Production readiness (startup validation, logging, threshold calibration, tests, load test) | Not started |
 | Phase 5 — UX completions (names, attendance %, live count, manual override) | Not started |

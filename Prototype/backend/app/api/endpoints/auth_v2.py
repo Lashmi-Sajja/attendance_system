@@ -44,7 +44,30 @@ async def login_with_face(
             detail=str(e)
         )
 
-    # Try student first
+    # Try faculty first — faculty/admin takes priority over student
+    # (a person enrolled in both tables should get the elevated role)
+    faculty = faculty_service.identify_faculty_by_face(db, embedding)
+
+    if faculty:
+        role = "admin" if faculty["is_admin"] else "faculty"
+        access_token = create_access_token(
+            data={
+                "sub": str(faculty["faculty_id"]),
+                "role": role,
+                "department": faculty["department"]
+            },
+            expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+        )
+
+        return {
+            "access_token": access_token,
+            "token_type": "bearer",
+            "user_id": str(faculty["faculty_id"]),
+            "user_type": role,
+            "user_info": {"department": faculty["department"]}
+        }
+
+    # Try student
     student = student_service.identify_student_by_face(db, embedding)
 
     if student:
@@ -65,28 +88,6 @@ async def login_with_face(
             "user_id": student["roll_no"],
             "user_type": "student",
             "user_info": student_details or {}
-        }
-
-    # Try faculty
-    faculty = faculty_service.identify_faculty_by_face(db, embedding)
-
-    if faculty:
-        role = "admin" if faculty["is_admin"] else "faculty"
-        access_token = create_access_token(
-            data={
-                "sub": str(faculty["faculty_id"]),
-                "role": role,
-                "department": faculty["department"]
-            },
-            expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-        )
-
-        return {
-            "access_token": access_token,
-            "token_type": "bearer",
-            "user_id": str(faculty["faculty_id"]),
-            "user_type": role,
-            "user_info": {"department": faculty["department"]}
         }
 
     # Not recognized

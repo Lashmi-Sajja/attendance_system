@@ -39,8 +39,8 @@ def verify_token(token: str, credentials_exception):
 
 async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
     """
-    Get current user from JWT token
-    Returns dict with user info (works with both old and new schema)
+    Get current user from JWT token.
+    Returns the full payload dict (contains sub, role, and role-specific claims).
     """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
@@ -50,9 +50,21 @@ async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = De
     payload = verify_token(token, credentials_exception)
     user_id = payload.get("sub")
     role = payload.get("role")
-    
+
     if user_id is None or role is None:
         raise credentials_exception
-    
-    # Return payload as dict (contains all needed info)
+
     return payload
+
+
+async def require_admin(current_user: dict = Depends(get_current_user)):
+    """
+    Dependency that allows access only to users with role='admin'.
+    Use on all /api/v2/admin/* routes.
+    """
+    if current_user.get("role") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
+    return current_user

@@ -71,10 +71,11 @@ async def login_with_face(
     faculty = faculty_service.identify_faculty_by_face(db, embedding)
 
     if faculty:
+        role = "admin" if faculty["is_admin"] else "faculty"
         access_token = create_access_token(
             data={
                 "sub": str(faculty["faculty_id"]),
-                "role": "faculty",
+                "role": role,
                 "department": faculty["department"]
             },
             expires_delta=timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
@@ -84,7 +85,7 @@ async def login_with_face(
             "access_token": access_token,
             "token_type": "bearer",
             "user_id": str(faculty["faculty_id"]),
-            "user_type": "faculty",
+            "user_type": role,
             "user_info": {"department": faculty["department"]}
         }
 

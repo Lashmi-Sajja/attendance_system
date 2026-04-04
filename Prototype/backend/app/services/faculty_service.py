@@ -17,23 +17,24 @@ def identify_faculty_by_face(db: Session, live_embedding: List[float]) -> Option
     """
     query = text("""
         SELECT
-            faculty_id, department,
+            faculty_id, department, is_admin,
             (1 - (faculty_face_embedding <=> :embedding)) as similarity
         FROM faculty
         WHERE (1 - (faculty_face_embedding <=> :embedding)) > :threshold
         ORDER BY similarity DESC
         LIMIT 1
     """)
-    
+
     result = db.execute(query, {
         "embedding": str(live_embedding),
         "threshold": ARCFACE_SIMILARITY_THRESHOLD
     }).fetchone()
-    
+
     if result:
         return {
             "faculty_id": result.faculty_id,
             "department": result.department,
+            "is_admin": result.is_admin,
             "similarity": float(result.similarity)
         }
     return None

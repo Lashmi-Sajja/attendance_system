@@ -26,7 +26,7 @@ async def start_session(
     db: Session = Depends(get_db)
 ):
     """Start a new attendance session (faculty only)"""
-    if current_user.get("role") != "faculty":
+    if current_user.get("role") not in ("faculty", "admin"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only faculty can start sessions"
@@ -52,7 +52,7 @@ async def end_session(
     db: Session = Depends(get_db)
 ):
     """End an active session (faculty only)"""
-    if current_user.get("role") != "faculty":
+    if current_user.get("role") not in ("faculty", "admin"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only faculty can end sessions"
@@ -89,7 +89,7 @@ async def get_faculty_assignments(
     db: Session = Depends(get_db)
 ):
     """Get all assignments for current faculty"""
-    if current_user.get("role") != "faculty":
+    if current_user.get("role") not in ("faculty", "admin"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only faculty can view assignments"

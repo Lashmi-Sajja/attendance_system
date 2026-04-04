@@ -139,7 +139,7 @@ def extract_class_info(roll_no: str) -> tuple[int, str, int] | None:
         return None
 
     current_year = 2026
-    year = max(1, min(4, current_year - batch_year + 1))
+    year = max(1, min(4, current_year - batch_year))
 
     return batch_year, department, year
 

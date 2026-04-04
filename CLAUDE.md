@@ -28,7 +28,7 @@ This design prevents both proxy attendance (another student claiming presence) a
 | Frontend | Vanilla JS, HTML, CSS — served statically |
 | Face recognition (server) | InsightFace buffalo_l (ONNX), 512-dim ArcFace embeddings |
 | Connection pooling | SQLAlchemy pool: 20 base + 40 overflow |
-| Rate limiting | In-memory (process-local); to be replaced with Redis in Phase 3 |
+| Rate limiting | Redis-backed fixed-window per IP (falls back to in-memory if `REDIS_URL` unset) |
 | Backend hosting | Render |
 | Frontend hosting | Netlify |
 | Database hosting | Cloud PostgreSQL |
@@ -42,11 +42,15 @@ attendance_system/
 ├── CLAUDE.md                        # This file
 ├── AUDIT.md                         # Full codebase audit (2026-03-30)
 ├── SESSION_LOG.md                   # Log of work done per session
+├── run.sh                           # Start backend + frontend locally (Ctrl+C stops both)
 ├── Database/
 │   ├── schema.sql                   # Canonical V2 DB schema (source of truth)
 │   ├── new_schema.py                # Python script to apply schema directly
-│   ├── enroll_students.py           # CLI enrollment tool — reads zip files, extracts ArcFace embeddings, populates students table
-│   ├── populate_students.py         # Legacy enrollment script (file-system based; superseded by enroll_students.py)
+│   ├── enroll_students.py           # CLI: enroll students from extracted photo folders
+│   ├── enroll_faculty.py            # CLI: scrape BVRIT faculty pages + enroll via InsightFace
+│   ├── run_enroll_faculty.sh        # Runs enroll_faculty.py for all 5 departments
+│   ├── no_face_faculty.txt          # Report of faculty photos where no face was detected
+│   ├── populate_students.py         # Legacy enrollment script (superseded by enroll_students.py)
 │   ├── populate_students_deepface.py# Synthetic data generator (DeepFace embeddings)
 │   └── setup_db.sh                  # Shell script to bootstrap local DB
 └── Prototype/
@@ -54,28 +58,31 @@ attendance_system/
     │   ├── alembic.ini
     │   ├── alembic/
     │   │   └── versions/
-    │   │       └── migrate_to_prod_schema.py  # Main V2 migration (HNSW indexes missing — known issue)
+    │   │       └── migrate_to_prod_schema.py  # Main V2 migration
     │   └── app/
-    │       ├── main.py              # FastAPI app entry point; CORS config; router registration
-    │       ├── config.py            # Env vars: DATABASE_URL, JWT_SECRET, FRONTEND_URL
-    │       ├── database.py          # SQLAlchemy engine + session factory (connection pooling) — keep this
+    │       ├── main.py              # FastAPI entry point; CORS; startup validation; request logging middleware
+    │       ├── config.py            # Env vars: DATABASE_URL, JWT_SECRET, FRONTEND_URL, COOKIE_SECURE
+    │       ├── database.py          # SQLAlchemy engine + session factory (connection pooling)
     │       ├── core/
-    │       │   └── security.py      # JWT creation, decoding, get_current_user dependency
+    │       │   ├── security.py      # JWT creation, decoding, get_current_user (reads HttpOnly cookie)
+    │       │   └── logging_config.py# Configures pythonjsonlogger — structured JSON output
     │       ├── middleware/
-    │       │   └── rate_limiter.py  # In-memory rate limiter (process-local, not production-safe)
+    │       │   └── rate_limiter.py  # Redis-backed rate limiter; in-memory fallback if REDIS_URL unset
     │       ├── models/              # DROPPED — ORM models deleted (Phase 1 cleanup, 2026-04-04)
-    │       ├── schemas/             # Pydantic request/response schemas (token only — V1 schemas deleted)
+    │       ├── schemas/             # Pydantic request/response schemas
     │       │   └── token.py
     │       ├── services/
     │       │   ├── face_service.py           # InsightFace buffalo_l singleton + extract_embedding(image_bytes)
     │       │   ├── session_service_new.py    # Session logic (start/end/query + class_id helper)
     │       │   ├── attendance_service_new.py # Attendance logic (mark/query)
     │       │   ├── faculty_service.py        # Faculty face verification, assignment queries
-    │       │   └── student_service.py        # Student login (embedding similarity)
+    │       │   ├── student_service.py        # Student login (embedding similarity)
+    │       │   └── admin_service.py          # Admin: enroll, subjects, assignments CRUD
     │       └── api/endpoints/
-    │           ├── auth_v2.py       # POST /api/v2/auth/login (student + faculty)
-    │           ├── session_v2.py    # POST /api/v2/sessions/start|end, GET /active, GET /faculty/assignments
-    │           └── attendance_v2.py # POST /api/v2/attendance/mark, GET /session/{id}, GET /student
+    │           ├── auth_v2.py       # POST /login (sets HttpOnly cookie), POST /logout
+    │           ├── session_v2.py    # POST /start|end, GET /active, /history, /faculty/assignments
+    │           ├── attendance_v2.py # POST /mark, GET /session/{id}, /student, /percentage
+    │           └── admin_v2.py      # POST /enroll-student|faculty, CRUD /subjects|assignments
     └── frontend/
         ├── index_v2.html            # Landing page — single Login button
         ├── login_v2.html            # Login page (facial recognition)
@@ -85,8 +92,8 @@ attendance_system/
         ├── view_session_attendance_v2.html
         ├── view_attendance_student_v2.html
         └── static/
-            ├── api-v2.js            # V2 API client functions
-            ├── script.js            # Shared JS: face-api.js loading, auto-logout timer
+            ├── api-v2.js            # V2 API client — credentials: include, no token in localStorage
+            ├── script.js            # Shared JS: camera, zoom, frame capture, auto-logout timer
             └── style.css
 ```
 
@@ -94,23 +101,48 @@ attendance_system/
 
 ## 4. Current State
 
-**Phase 0 is complete.** All 6 critical bugs identified in the audit have been fixed.
-**Phase 1 is complete.** All V1 code has been deleted. Only V2 remains.
+**Phase 0 is complete.** All 6 critical bugs fixed.
+**Phase 1 is complete.** All V1 code deleted. Only V2 remains.
 **Phase 2 (ArcFace migration) is complete (2026-04-01).** All 12 steps done.
-**All required packages installed** in `Prototype/backend/venv`: insightface 0.7.3, onnxruntime 1.24.4, opencv-python-headless 4.13.0.92, python-multipart 0.0.22.
+**Phase 2a (student enrollment) is complete (2026-04-04).** 2493 students enrolled.
+**Phase 2b (missing APIs) is complete (2026-04-04).**
+**Phase 3 (security hardening) is complete (2026-04-05).** HttpOnly cookies + Redis rate limiter.
+**Phase 4.1 + 4.2 (production readiness) are complete (2026-04-05).**
+**Faculty enrollment complete (2026-04-05).** 136 faculty across 5 departments enrolled from BVRIT website.
+
+**Installed packages** in `Prototype/backend/venv`: insightface 0.7.3, onnxruntime 1.24.4, opencv-python-headless 4.13.0.92, python-multipart 0.0.22, redis 7.4.0, python-json-logger 4.1.0.
+
+### Running locally
+```bash
+bash run.sh   # starts backend on :8000 + frontend on :8080
+```
+
+### Production env vars (Render)
+```
+DATABASE_URL=postgresql://...
+JWT_SECRET=<strong-secret>
+COOKIE_SECURE=true
+REDIS_URL=redis://default:<pass>@<host>:<port>
+FRONTEND_URL=https://attendance-system-wingsai-prototype.netlify.app
+```
 
 ### Database Schema (V2 — 7 tables)
 ```
 classes          (class_id, batch_year, department, year, section)
 students         (roll_no PK, class_id FK, student_face_embedding vector(512), student_name VARCHAR(100) nullable)
-faculty          (faculty_id PK, department, faculty_face_embedding vector(512), faculty_name VARCHAR(100) nullable)
+faculty          (faculty_id PK, department, jntu_id VARCHAR(50) UNIQUE nullable, faculty_face_embedding vector(512), faculty_name VARCHAR(100) nullable, is_admin BOOLEAN)
 subjects         (subject_id PK, subject_name)
 faculty_assignments (assign_id PK, faculty_id FK, subject_id FK, class_id FK, total_sessions)
 active_sessions  (session_id PK, assign_id FK, session_date, started_at, ended_at, is_active)
+                  UNIQUE INDEX uq_active_session_per_day (assign_id, session_date) WHERE is_active = TRUE
 attendance       (attendance_id PK, roll_no FK, session_id FK, marked_at)
                   UNIQUE (roll_no, session_id)
 ```
-Note: `student_name` and `faculty_name` columns added in Phase 1 cleanup (nullable — names populated separately via CSV).
+
+### Live data (as of 2026-04-05)
+- **Students:** 2493 enrolled (2022 LE, 2022, 2023, 2024, 2025 batches)
+- **Faculty:** 136 enrolled — CSE: 49, BSH: 32, ECE: 26, EEE: 16, AIML: 13
+- **Pending:** `student_name` backfill (CSV not yet provided), `section` backfill (all currently `'TBD'`), re-enroll `23WH1A04A8`
 
 ---
 
@@ -289,8 +321,8 @@ python enroll_students.py \
 | # | Task | Notes | Status |
 |---|---|---|---|
 | 3.1 | Admin role in JWT | `is_admin` on `faculty` table; `require_admin` dependency; login checks faculty before student | **Done (`d2ea7f5`, `83ec932`)** |
-| 3.2 | HttpOnly cookies | Replace `localStorage` JWT with `Set-Cookie` + `/api/v2/auth/logout`. **XSS risk** — any frontend vulnerability leaks all tokens from localStorage | Pending |
-| 3.3 | Redis rate limiter | Replace `rate_limiter.py` (process-local dict). Render runs multiple instances — each has its own counter, making the current limiter trivially bypassed by routing requests across instances | Pending |
+| 3.2 | HttpOnly cookies | JWT set via `Set-Cookie` (HttpOnly); `POST /logout` clears it; all fetch calls use `credentials: include`; `COOKIE_SECURE` + `SameSite` controlled by env var | **Done (`20372ce`, `1cda9d2`)** |
+| 3.3 | Redis rate limiter | Redis `INCR`+`EXPIRE` fixed-window per IP; in-memory fallback if `REDIS_URL` unset; safe across all Render instances | **Done (`c4ea7d3`)** |
 
 ---
 
@@ -298,8 +330,8 @@ python enroll_students.py \
 
 | # | Task | Notes | Status |
 |---|---|---|---|
-| 4.1 | Startup validation | Fail fast on boot if `JWT_SECRET` or `DATABASE_URL` missing — crash immediately, not mid-request | Pending |
-| 4.2 | Structured JSON logging | Replace all `print()` with structured logger; every endpoint logs roll_no + latency + outcome | Pending |
+| 4.1 | Startup validation | Raises `RuntimeError` on boot if `DATABASE_URL` or `JWT_SECRET` missing | **Done (`85e3b85`)** |
+| 4.2 | Structured JSON logging | `logging_config.py` + `pythonjsonlogger`; request middleware logs method/path/status/duration_ms; auth/attendance/session endpoints log key events | **Done (`85e3b85`)** |
 | 4.3 | Threshold calibration | After real enrollment: log genuine-pair scores, set threshold at `mean − 2 std dev`. Current 0.50 is conservative — push upward once data is available | Pending |
 | 4.4 | pytest suite | Full V2 endpoint coverage — auth, session, attendance, edge cases (wrong class, duplicate mark, ended session) | Pending |
 | 4.5 | Locust load test | Target: 500 concurrent students marking attendance simultaneously | Pending |

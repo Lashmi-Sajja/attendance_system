@@ -217,6 +217,73 @@ UPDATE faculty SET is_admin = TRUE WHERE faculty_id = <id>;
 
 ---
 
+---
+
+## Session 8 — Bug fix, Faculty Enrollment, Phase 3 + Phase 4.1/4.2
+**Date:** 2026-04-05
+
+### Bug Fix — `total_sessions` undercounting (`7c6ff63`)
+
+The `UNIQUE (assign_id, session_date)` constraint on `active_sessions` allowed only one row per assignment per day. When a faculty ended a session and started a new one on the same day, the INSERT conflicted and the code fell into a reactivation path that never incremented `total_sessions`. Result: counter stayed at 1 no matter how many sessions were held.
+
+**Fix:** Dropped the full unique constraint; added a partial unique index `WHERE is_active = TRUE` — prevents two concurrent active sessions but allows multiple ended sessions per day. Removed the reactivation path from `start_session()`; every call now inserts a new row and increments `total_sessions`.
+
+### Faculty Enrollment CLI (`0a0c6e8`)
+
+Built `Database/enroll_faculty.py` — scrapes any BVRIT faculty page (plain HTML, no JS needed), extracts name / designation / JNTU ID / photo, runs InsightFace buffalo_l, inserts into `faculty` table.
+
+- Alembic migration `add_jntu_id_faculty`: added `jntu_id VARCHAR(50) UNIQUE` to `faculty` table
+- Single tool handles all departments via `--url` and `--dept` args
+- Skips already-enrolled faculty by `jntu_id`; writes `no_face_faculty.txt` report
+
+**Enrollment result (2026-04-05):**
+| Dept | Enrolled |
+|------|---------|
+| CSE | 49 |
+| BSH | 32 |
+| ECE | 26 |
+| AIML | 13 |
+| EEE | 16 |
+| **Total** | **136** |
+
+Note: First run enrolled BSH faculty under `department='ECE'` due to a multiline URL paste issue in the shell. Fixed with a direct SQL `UPDATE faculty SET department='BSH' WHERE department='ECE'` before re-running remaining departments.
+
+### Helper Scripts (`92fbf16`)
+
+- `run.sh` — starts backend (uvicorn :8000) + frontend (http.server :8080) in parallel; Ctrl+C stops both
+- `Database/run_enroll_faculty.sh` — runs `enroll_faculty.py` for all 5 departments in sequence (avoids multiline URL paste issues)
+
+### Phase 3.2 — HttpOnly Cookies (`20372ce`, `1cda9d2`)
+
+| File | Change |
+|------|--------|
+| `config.py` | Added `COOKIE_SECURE` env var |
+| `security.py` | `get_current_user` reads from `access_token` cookie; removed `OAuth2PasswordBearer` |
+| `auth_v2.py` | Login sets HttpOnly cookie via `Set-Cookie`; token no longer in JSON response; added `POST /logout` to clear cookie |
+| `api-v2.js` | Removed all `Authorization` headers + localStorage token reads; added `credentials: 'include'` to every fetch; added `logoutV2()` |
+| `script.js` | `performAutoLogout` calls `logoutV2()`; timer check uses `user_type` instead of `access_token`; removed dead `getAccessToken()`/`getToken()` |
+| `login_v2.html` | Removed `localStorage.setItem('access_token', ...)` |
+| `faculty/student dashboards` | `handleLogout` calls `logoutV2()` instead of `localStorage.clear()` |
+
+Production: set `COOKIE_SECURE=true` on Render (enables `SameSite=none; Secure` for cross-origin Netlify→Render).
+
+### Phase 3.3 — Redis Rate Limiter (`c4ea7d3`)
+
+Replaced in-memory dict with Redis `INCR`+`EXPIRE` fixed-window per IP. All Render instances share one Redis — counter can no longer be bypassed by routing requests across dynos. Falls back to in-memory automatically if `REDIS_URL` is unset (local dev works without Redis).
+
+Production: set `REDIS_URL` on Render.
+
+### Phase 4.1 + 4.2 — Startup Validation + Structured Logging (`85e3b85`)
+
+**4.1:** `main.py` raises `RuntimeError` on boot if `DATABASE_URL` or `JWT_SECRET` are missing — fails immediately instead of crashing mid-request.
+
+**4.2:** `app/core/logging_config.py` configures `pythonjsonlogger` — every log line is a JSON object. Request logging middleware added to `main.py` (method, path, status, duration_ms per request). Key events logged:
+- `login_success` / `login_failed` in `auth_v2.py`
+- `attendance_marked` / `attendance_duplicate` in `attendance_v2.py`
+- `session_started` / `session_ended` in `session_v2.py`
+
+---
+
 ## Phase Status
 
 | Phase | Status |
@@ -224,10 +291,15 @@ UPDATE faculty SET is_admin = TRUE WHERE faculty_id = <id>;
 | Phase 0 — Critical bug fixes | **Complete** |
 | Phase 1 — Architecture cleanup (V1 deletion, ORM drop, name columns, HNSW fix) | **Complete** |
 | Phase 2 — ArcFace migration (face-api.js → InsightFace buffalo_l, 128→512 dim) | **Complete (2026-04-01)** |
-| Phase 2a — Student enrollment CLI | **Complete (2026-04-04)** — 2494 students enrolled |
+| Phase 2a — Student enrollment CLI | **Complete (2026-04-04)** — 2493 students enrolled |
 | Phase 2b — Missing core APIs | **Complete (2026-04-04)** |
 | Phase 3.1 — Admin role in JWT | **Complete (2026-04-04)** |
-| Phase 3.2 — HttpOnly cookies | Not started — required before real-user deployment |
-| Phase 3.3 — Redis rate limiter | Not started — required before real-user deployment |
-| Phase 4 — Production readiness (startup validation, logging, threshold calibration, tests, load test) | Not started |
+| Phase 3.2 — HttpOnly cookies | **Complete (2026-04-05)** |
+| Phase 3.3 — Redis rate limiter | **Complete (2026-04-05)** |
+| Phase 4.1 — Startup validation | **Complete (2026-04-05)** |
+| Phase 4.2 — Structured JSON logging | **Complete (2026-04-05)** |
+| Phase 4.3 — Threshold calibration | Pending — needs real login data |
+| Phase 4.4 — pytest suite | Pending |
+| Phase 4.5 — Locust load test | Pending |
+| Faculty enrollment (BVRIT website scraper) | **Complete (2026-04-05)** — 136 faculty across 5 departments |
 | Phase 5 — UX completions (names, attendance %, live count, manual override) | Not started |

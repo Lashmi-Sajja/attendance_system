@@ -125,6 +125,45 @@ def get_active_sessions(db: Session, class_id: Optional[int] = None) -> List[dic
     } for r in results]
 
 
+def get_session_history(db: Session, faculty_id: int) -> List[dict]:
+    """
+    Past (ended) sessions for a faculty member, most recent first.
+    Includes attendance count per session.
+    """
+    query = text("""
+        SELECT
+            ase.session_id, ase.session_date, ase.started_at, ase.ended_at,
+            sub.subject_name,
+            c.class_id, c.department, c.year, c.section,
+            COUNT(a.attendance_id) AS attendance_count
+        FROM active_sessions ase
+        JOIN faculty_assignments fa ON ase.assign_id = fa.assign_id
+        JOIN subjects sub ON fa.subject_id = sub.subject_id
+        JOIN classes c ON fa.class_id = c.class_id
+        LEFT JOIN attendance a ON a.session_id = ase.session_id
+        WHERE fa.faculty_id = :faculty_id
+          AND ase.is_active = FALSE
+        GROUP BY ase.session_id, ase.session_date, ase.started_at, ase.ended_at,
+                 sub.subject_name, c.class_id, c.department, c.year, c.section
+        ORDER BY ase.session_date DESC, ase.started_at DESC
+    """)
+
+    rows = db.execute(query, {"faculty_id": faculty_id}).fetchall()
+
+    return [{
+        "session_id": r.session_id,
+        "session_date": r.session_date,
+        "started_at": r.started_at,
+        "ended_at": r.ended_at,
+        "subject_name": r.subject_name,
+        "class_id": r.class_id,
+        "department": r.department,
+        "year": r.year,
+        "section": r.section,
+        "attendance_count": r.attendance_count,
+    } for r in rows]
+
+
 def get_session_faculty(db: Session, session_id: int) -> Optional[int]:
     """Get faculty_id for a session"""
     query = text("""

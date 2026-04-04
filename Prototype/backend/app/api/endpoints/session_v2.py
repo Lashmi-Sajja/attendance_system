@@ -83,6 +83,24 @@ async def get_active_sessions(
     
     return {"sessions": sessions}
 
+@router.get("/history")
+async def get_session_history(
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Get past (ended) sessions for the current faculty, with attendance count per session."""
+    if current_user.get("role") not in ("faculty", "admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only faculty can view session history"
+        )
+
+    faculty_id = int(current_user.get("sub"))
+    history = session_service_new.get_session_history(db, faculty_id)
+
+    return {"faculty_id": faculty_id, "sessions": history}
+
+
 @router.get("/faculty/assignments")
 async def get_faculty_assignments(
     current_user: dict = Depends(get_current_user),

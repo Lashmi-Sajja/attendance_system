@@ -4,8 +4,7 @@ from typing import Optional
 import os
 
 from jose import JWTError, jwt
-from fastapi import HTTPException, status, Depends
-from fastapi.security import OAuth2PasswordBearer
+from fastapi import HTTPException, status, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.config import JWT_SECRET
@@ -13,8 +12,6 @@ from app.database import get_db
 
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30
-
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v2/auth/login")
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     to_encode = data.copy()
@@ -32,28 +29,25 @@ def verify_token(token: str, credentials_exception):
         user_id: str = payload.get("sub")
         if user_id is None:
             raise credentials_exception
-        # You might add token_data validation here if you have more fields
         return payload
     except JWTError:
         raise credentials_exception
 
-async def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
+async def get_current_user(request: Request, db: Session = Depends(get_db)):
     """
-    Get current user from JWT token.
-    Returns the full payload dict (contains sub, role, and role-specific claims).
+    Get current user from the HttpOnly 'access_token' cookie.
+    Returns the full JWT payload dict (sub, role, and role-specific claims).
     """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
+        detail="Not authenticated",
     )
-    payload = verify_token(token, credentials_exception)
-    user_id = payload.get("sub")
-    role = payload.get("role")
-
-    if user_id is None or role is None:
+    token = request.cookies.get("access_token")
+    if not token:
         raise credentials_exception
-
+    payload = verify_token(token, credentials_exception)
+    if payload.get("sub") is None or payload.get("role") is None:
+        raise credentials_exception
     return payload
 
 

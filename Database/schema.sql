@@ -24,7 +24,8 @@ CREATE TABLE faculty (
     faculty_id SERIAL PRIMARY KEY,
     faculty_face_embedding vector(512) NOT NULL,
     department VARCHAR(50) NOT NULL,
-    faculty_name VARCHAR(100)
+    faculty_name VARCHAR(100),
+    is_admin BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 -- 4. Subjects Table

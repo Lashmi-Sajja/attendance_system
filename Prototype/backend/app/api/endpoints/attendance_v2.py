@@ -95,7 +95,7 @@ async def get_session_attendance(
     db: Session = Depends(get_db)
 ):
     """Get attendance for a session (faculty only)"""
-    if current_user.get("role") != "faculty":
+    if current_user.get("role") not in ("faculty", "admin"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only faculty can view session attendance"
@@ -108,6 +108,27 @@ async def get_session_attendance(
         "total_present": len(records),
         "records": records
     }
+
+@router.get("/percentage")
+async def get_attendance_percentage(
+    current_user: dict = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Per-subject attendance percentage for the logged-in student.
+    Returns attended / total_sessions for each subject, with at_risk flag (< 75%).
+    """
+    if current_user.get("role") != "student":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only students can view their attendance percentage"
+        )
+
+    roll_no = current_user.get("sub")
+    percentages = attendance_service_new.get_attendance_percentage(db, roll_no)
+
+    return {"roll_no": roll_no, "subjects": percentages}
+
 
 @router.get("/student")
 async def get_student_attendance(

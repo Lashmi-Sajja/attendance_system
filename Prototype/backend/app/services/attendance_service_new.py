@@ -65,6 +65,47 @@ def get_session_attendance(db: Session, session_id: int) -> List[dict]:
     } for r in results]
 
 
+def get_attendance_percentage(db: Session, roll_no: str) -> List[dict]:
+    """
+    Per-subject attendance percentage for a student.
+    Returns attended / total_sessions * 100 for each subject assigned to the student's class.
+    """
+    query = text("""
+        SELECT
+            sub.subject_id,
+            sub.subject_name,
+            fa.assign_id,
+            fa.total_sessions,
+            COUNT(a.attendance_id) AS attended
+        FROM faculty_assignments fa
+        JOIN subjects sub ON fa.subject_id = sub.subject_id
+        JOIN students st ON st.class_id = fa.class_id
+        LEFT JOIN active_sessions ase ON ase.assign_id = fa.assign_id
+        LEFT JOIN attendance a ON a.session_id = ase.session_id AND a.roll_no = :roll_no
+        WHERE st.roll_no = :roll_no
+        GROUP BY sub.subject_id, sub.subject_name, fa.assign_id, fa.total_sessions
+        ORDER BY sub.subject_name
+    """)
+
+    rows = db.execute(query, {"roll_no": roll_no}).fetchall()
+
+    result = []
+    for r in rows:
+        total = r.total_sessions or 0
+        attended = r.attended or 0
+        percentage = round((attended / total * 100), 1) if total > 0 else 0.0
+        result.append({
+            "subject_id": r.subject_id,
+            "subject_name": r.subject_name,
+            "total_sessions": total,
+            "attended": attended,
+            "percentage": percentage,
+            "at_risk": percentage < 75.0 and total > 0,
+        })
+
+    return result
+
+
 def get_student_attendance(db: Session, roll_no: str, start_date: Optional[date] = None, end_date: Optional[date] = None) -> List[dict]:
     """Get attendance records for a student"""
     if start_date and end_date:

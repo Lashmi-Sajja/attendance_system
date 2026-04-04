@@ -177,6 +177,46 @@ Built and ran the student enrollment CLI end-to-end. All 2494 students enrolled 
 
 ---
 
+---
+
+## Session 7 — Phase 3.1 + Phase 2b: Admin Role + API Endpoints
+**Date:** 2026-04-04
+
+### Phase 3.1 — Admin Role in JWT
+
+| Step | Commit | What |
+|---|---|---|
+| DB migration | `d2ea7f5` | `is_admin BOOLEAN NOT NULL DEFAULT FALSE` added to `faculty` via Alembic. `schema.sql` updated. Verified on live DB. |
+| Role logic | `83ec932` | `faculty_service.identify_faculty_by_face` returns `is_admin`. `auth_v2` sets `role="admin"` if `is_admin` else `"faculty"`. `require_admin` dependency added to `security.py` — raises 403 for non-admin tokens. |
+| Session fix | `c37978c` | `session_v2` role checks were `!= "faculty"` — blocked admins. Fixed to `not in ("faculty", "admin")` on all 3 faculty-gated endpoints. |
+
+**To promote a faculty to admin:**
+```sql
+UPDATE faculty SET is_admin = TRUE WHERE faculty_id = <id>;
+```
+
+### Phase 2b — Missing Core APIs
+
+| Commit | Endpoints |
+|---|---|
+| `1f3cd9f` | `POST /api/v2/admin/enroll-student`, `POST /api/v2/admin/enroll-faculty`, `GET/POST/DELETE /api/v2/admin/assignments`, `GET/POST /api/v2/admin/subjects` |
+| `233d474` | `GET /api/v2/attendance/percentage` — per-subject attended/total with `at_risk` flag (< 75%) |
+| `cccb52f` | `GET /api/v2/sessions/history` — past ended sessions with attendance count |
+
+### Bug Fixes During Testing
+
+| Commit | Fix |
+|---|---|
+| `9f1132b` | Auth login now checks faculty before student — admin/faculty role takes priority over student match |
+| `7d0f758` | Login redirect now handles `user_type="admin"` → `faculty_dashboard_v2.html`. Fixed fallback to `index_v2.html` |
+
+### Local Testing Setup
+- `API_BASE_URL` in `script.js` changed to `http://localhost:8000` for local dev
+- Test admin created: student `24WH1A05T5` copied to `faculty` table with `is_admin=TRUE` (`faculty_id=2`)
+- Subject "Data Structures" created (`subject_id=1`) for testing assignments
+
+---
+
 ## Phase Status
 
 | Phase | Status |
@@ -185,7 +225,9 @@ Built and ran the student enrollment CLI end-to-end. All 2494 students enrolled 
 | Phase 1 — Architecture cleanup (V1 deletion, ORM drop, name columns, HNSW fix) | **Complete** |
 | Phase 2 — ArcFace migration (face-api.js → InsightFace buffalo_l, 128→512 dim) | **Complete (2026-04-01)** |
 | Phase 2a — Student enrollment CLI | **Complete (2026-04-04)** — 2494 students enrolled |
-| Phase 2b — Missing core APIs (enrollment API, timetable, attendance %, session history) | Not started — requires Phase 3.1 first |
-| Phase 3 — Security hardening (admin role → HttpOnly cookies → Redis rate limiter) | Not started |
+| Phase 2b — Missing core APIs | **Complete (2026-04-04)** |
+| Phase 3.1 — Admin role in JWT | **Complete (2026-04-04)** |
+| Phase 3.2 — HttpOnly cookies | Not started — required before real-user deployment |
+| Phase 3.3 — Redis rate limiter | Not started — required before real-user deployment |
 | Phase 4 — Production readiness (startup validation, logging, threshold calibration, tests, load test) | Not started |
 | Phase 5 — UX completions (names, attendance %, live count, manual override) | Not started |

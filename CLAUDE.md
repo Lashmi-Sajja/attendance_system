@@ -266,25 +266,29 @@ python enroll_students.py \
 
 ---
 
-### Phase 2b — Missing Core APIs
+### Phase 2b — Missing Core APIs ✓ COMPLETE (2026-04-04)
 
 | # | Endpoint | Notes | Status |
 |---|---|---|---|
-| 2b.1 | `POST /api/v2/admin/enroll-student` | Upload image → extract embedding → insert student. Requires admin role (Phase 3.1 first) | Pending |
-| 2b.2 | `POST /api/v2/admin/enroll-faculty` | Same for faculty | Pending |
-| 2b.3 | `POST/GET/DELETE /api/v2/admin/assignments` | Timetable CRUD | Pending |
-| 2b.4 | `GET /api/v2/attendance/percentage` | Per-subject % for a student (attended / total_sessions) | Pending |
-| 2b.5 | `GET /api/v2/sessions/history` | Past sessions list for faculty | Pending |
+| 2b.1 | `POST /api/v2/admin/enroll-student` | Upload image → extract embedding → insert student | Done (`1f3cd9f`) |
+| 2b.2 | `POST /api/v2/admin/enroll-faculty` | Same for faculty | Done (`1f3cd9f`) |
+| 2b.3 | `GET/POST/DELETE /api/v2/admin/assignments` | Timetable CRUD | Done (`1f3cd9f`) |
+| 2b.4 | `GET /api/v2/attendance/percentage` | Per-subject % with `at_risk` flag (< 75%) | Done (`233d474`) |
+| 2b.5 | `GET /api/v2/sessions/history` | Past sessions with attendance count | Done (`cccb52f`) |
+
+**Also added:** `GET/POST /api/v2/admin/subjects` — subject management (needed before assignments can be created).
+
+**New files:** `app/services/admin_service.py`, `app/api/endpoints/admin_v2.py`
 
 ---
 
 ### Phase 3 — Security Hardening
 
-**Priority note:** Phase 3.1 (admin role) must happen before Phase 2b APIs are built — they need the role guard. Phase 3.2 + 3.3 should be done before any real-user deployment.
+**Priority note:** Phase 3.2 + 3.3 must be done before real-user deployment.
 
 | # | Task | Notes | Status |
 |---|---|---|---|
-| 3.1 | Admin role in JWT | Add `role` claim to token; guard all `/api/v2/admin/*` routes with role check | Pending |
+| 3.1 | Admin role in JWT | `is_admin` on `faculty` table; `require_admin` dependency; login checks faculty before student | **Done (`d2ea7f5`, `83ec932`)** |
 | 3.2 | HttpOnly cookies | Replace `localStorage` JWT with `Set-Cookie` + `/api/v2/auth/logout`. **XSS risk** — any frontend vulnerability leaks all tokens from localStorage | Pending |
 | 3.3 | Redis rate limiter | Replace `rate_limiter.py` (process-local dict). Render runs multiple instances — each has its own counter, making the current limiter trivially bypassed by routing requests across instances | Pending |
 

@@ -5,7 +5,9 @@ console.log("script.js loaded.");
 // CONFIGURATION
 // ===================================================================================
 // Set the base URL for your deployed backend here.
-const API_BASE_URL = 'http://localhost:8000'; // Local development
+const API_BASE_URL = window.location.hostname === 'localhost'
+  ? 'http://localhost:8000'
+  : 'https://attendance-system-backend.onrender.com'; // Update with your Render URL
 const AUTO_LOGOUT_TIME = 30 * 60 * 1000; // 30 minutes — matches server JWT expiry
 const LOGOUT_WARNING_TIME = 25 * 60 * 1000; // 25 minutes - show warning
 

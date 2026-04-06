@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: attendance-system-backend
+    runtime: python
+    rootDir: Prototype/backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: REDIS_URL
+        sync: false
+      - key: INSIGHTFACE_HOME
+        value: /tmp/.insightface

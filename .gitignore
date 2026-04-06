@@ -28,3 +28,5 @@ Prototype/backend/data/
 
 # Claude Code memory (local session context — not for repo)
 memory/
+Prototype/backend/venv/
+Prototype/backend/data/

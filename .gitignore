@@ -22,3 +22,4 @@ venv/
 # Blackbox CLI specific files
 .blackboxcli/
 data/
+data/
